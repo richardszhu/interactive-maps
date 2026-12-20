@@ -23,16 +23,16 @@
 .d-level strong { font-size: 17px; }
 .d-level.l2 { color: #1d2433; }
 .d-body { padding-top: 0; }
-.d-advisory { font-size: 13.5px; line-height: 1.55; color: #2e3646; }
+.d-advisory { font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
 .d-advisory h5 { font-size: 13px; margin: 16px 0 4px; color: var(--ink); }
 .d-advisory p { margin: 6px 0; }
 .d-advisory ul { margin: 4px 0; padding-left: 20px; }
 .d-advisory li { margin: 2px 0; }
-.risk-tag { background: #eef1f5; color: var(--ink); font-weight: 500; }
+.risk-tag { background: var(--soft); color: var(--ink); font-weight: 500; }
 
 .credits .disclaimer { margin-top: 3px; font-style: italic; }
 
-.adv-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.adv-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 2px solid var(--ring); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
 .adv-dot.selected { transform: scale(1.5); }
 
 .leaflet-tooltip.site-tip b { display: inline-block; min-width: 16px; text-align: center; border-radius: 3px; padding: 0 3px; margin-right: 4px; color: #fff; background: var(--c); }

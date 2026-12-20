@@ -6,6 +6,7 @@
   <title>Interactive Maps</title>
   <meta name="description" content="Interactive world maps: every UNESCO World Heritage site, and U.S. State Department travel advisory levels.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗺️%3C/text%3E%3C/svg%3E">
+  <script src="shared/theme.js"></script>
   <script>
     // links to the World Heritage map from before it moved to /world-heritage/ (e.g. /#site=274)
     if (/^#site=/.test(location.hash)) location.replace('world-heritage/' + location.hash);
@@ -13,21 +14,32 @@
   <style>
     :root {
       --ink: #1d2433; --muted: #5d6676; --line: #e3e6ec; --bg: #f7f8fa; --accent: #0b6bcb;
+      --panel: #fff; --thumb: #dfe7ee; --shadow: rgba(29, 36, 51, .14);
+      color-scheme: light;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
       color: var(--ink);
     }
+    :root[data-theme="dark"] {
+      --ink: #e4e8ef; --muted: #9aa3b2; --line: #2d3442; --bg: #12161d; --accent: #5aa5f0;
+      --panel: #1a1f28; --thumb: #262d39; --shadow: rgba(0, 0, 0, .5);
+      color-scheme: dark;
+    }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
-    main { max-width: 980px; width: 100%; margin: 0 auto; padding: 56px 24px 32px; flex: 1; }
+    main { max-width: 980px; width: 100%; margin: 0 auto; padding: 56px 24px 32px; flex: 1; position: relative; }
+    .theme-btn {
+      position: absolute; top: 20px; right: 24px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+      border-radius: 8px; padding: 5px 9px; font-size: 15px; line-height: 1.2; cursor: pointer;
+    }
     h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.4px; }
     .lead { color: var(--muted); margin: 0 0 32px; font-size: 15px; }
     .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
     .card {
-      display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
       overflow: hidden; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s;
     }
-    .card:hover, .card:focus-visible { box-shadow: 0 6px 24px rgba(29, 36, 51, .14); transform: translateY(-2px); }
-    .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #dfe7ee; border-bottom: 1px solid var(--line); }
+    .card:hover, .card:focus-visible { box-shadow: 0 6px 24px var(--shadow); transform: translateY(-2px); }
+    .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--thumb); border-bottom: 1px solid var(--line); }
     .card div { padding: 14px 16px 16px; }
     .card h2 { font-size: 17px; margin: 0 0 4px; }
     .card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
@@ -38,6 +50,7 @@
 </head>
 <body>
   <main>
+    <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle dark mode">🌙</button>
     <h1>🗺️ Interactive Maps</h1>
     <p class="lead">Explorable world maps built on open data.</p>
     <div class="maps">

@@ -6,7 +6,7 @@
 }
 
 .danger-text { color: var(--danger); }
-.results li.danger::before { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--danger); }
+.results li.danger::before { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--danger); }
 .tag.danger { background: var(--danger); }
 
 .d-components h3 { font-size: 13px; margin: 16px 0 6px; }
@@ -16,14 +16,14 @@
 
 .site-pin {
   width: 14px; height: 14px; border-radius: 50%;
-  background: var(--c); border: 2px solid #fff;
+  background: var(--c); border: 2px solid var(--ring);
   box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
   transition: transform .12s;
 }
 .site-pin.danger { box-shadow: 0 0 0 2px var(--danger), 0 1px 4px rgba(0, 0, 0, .45); }
 .site-pin.selected { transform: scale(1.6); z-index: 1000; }
 .leaflet-marker-icon:hover .site-pin { transform: scale(1.35); }
-.comp-pin { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2.5px solid var(--c); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.comp-pin { width: 9px; height: 9px; border-radius: 50%; background: var(--panel); border: 2.5px solid var(--c); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 
 .wh-cluster {
   border-radius: 50%;
@@ -31,11 +31,11 @@
   box-shadow: 0 1px 6px rgba(0, 0, 0, .35);
 }
 .wh-cluster span {
-  background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-weight: 700; color: var(--ink); font-size: 12px;
 }
 
-.sw-danger { background: #fff !important; box-shadow: 0 0 0 2px var(--danger); }
+.sw-danger { background: var(--panel) !important; box-shadow: 0 0 0 2px var(--danger); }
 .ln { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: 3px; border-top: 2.5px solid var(--ink); }
 .ln-dash { border-top-style: dashed; }
 .ln-dot { border-top-style: dotted; }
