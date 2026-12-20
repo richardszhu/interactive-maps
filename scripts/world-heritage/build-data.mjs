@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the static data files used by the web app:
-//   public/data/sites.json        – every World Heritage property (attributes + component points)
-//   public/data/boundaries.json   – GeoJSON boundary polygons keyed by property id
+//   public/world-heritage/data/sites.json        – every World Heritage property (attributes + component points)
+//   public/world-heritage/data/boundaries.json   – GeoJSON boundary polygons keyed by property id
 //
 // Sources (all public, no key needed):
 //   1. UNESCO Open Data – World Heritage List (data.unesco.org, dataset whc001)
@@ -9,14 +9,14 @@
 //   3. UNEP-WCMC World Database on Protected Areas – "World Heritage Site (natural or mixed)"
 //      polygons, used to fill gaps for natural/mixed sites UNESCO has no polygon for.
 //
-// Usage: node scripts/build-data.mjs
+// Usage: npm run build-data:heritage
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'public', 'data');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = join(ROOT, 'public', 'world-heritage', 'data');
 
 const WHC_EXPORT =
   'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/exports/json';
@@ -24,7 +24,7 @@ const UNESCO_FS =
   'https://services6.arcgis.com/eMd5K6XXEvJETxfQ/arcgis/rest/services/prd_whc_sites_dossiers_elements_v2_view/FeatureServer';
 const WIKIDATA_SPARQL = 'https://query.wikidata.org/sparql';
 const OSM_POLYGONS = 'https://polygons.openstreetmap.fr/get_geojson.py';
-const CACHE = join(ROOT, 'scripts', '.cache');
+const CACHE = join(ROOT, 'scripts', '.cache', 'world-heritage');
 const WDPA_POLY =
   'https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites/The_World_Database_of_Protected_Areas/MapServer/1';
 
@@ -443,7 +443,7 @@ async function loadOsmPolygons(sites, haveIds) {
   }
   await Promise.all(Array.from({ length: 4 }, worker));
   process.stdout.write('\n');
-  await writeFile(join(ROOT, 'scripts', 'osm-match.log'), log.sort().join('\n') + '\n');
+  await writeFile(join(ROOT, 'scripts', 'world-heritage', 'osm-match.log'), log.sort().join('\n') + '\n');
   console.log(`    accepted ${out.size} OSM boundaries`);
   return out;
 }
@@ -568,7 +568,7 @@ async function main() {
   const siteIds = new Set(located.map((s) => s.id));
   const haveIds = new Set([...unescoPolys.keys()].filter((id) => siteIds.has(id)));
   const { assigned, log } = matchWdpa(wdpa, located, unescoPts.iso3, haveIds);
-  await writeFile(join(ROOT, 'scripts', 'wdpa-match.log'), log.join('\n') + '\n');
+  await writeFile(join(ROOT, 'scripts', 'world-heritage', 'wdpa-match.log'), log.join('\n') + '\n');
   for (const id of assigned.keys()) haveIds.add(id);
 
   const osmPolys = await loadOsmPolygons(located, haveIds);

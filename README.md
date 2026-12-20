@@ -1,10 +1,31 @@
-# World Heritage Explorer
+# Interactive Maps
+
+Explorable world maps built on open data, sharing one map toolkit.
+
+**Live site: https://richardszhu.github.io/interactive-maps/**
+
+| Map | URL |
+| --- | --- |
+| [World Heritage Explorer](#world-heritage-explorer): every UNESCO World Heritage site | [/world-heritage/](https://richardszhu.github.io/interactive-maps/world-heritage/) |
+| [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
+
+## Run it
+
+```bash
+npm start            # → http://localhost:8000
+```
+
+No install is needed: the data and the map libraries are committed. (Node 18+ is the only requirement.
+Any static server works too, e.g. `python3 -m http.server -d public`. Opening the HTML files directly
+from disk won't work because browsers block `fetch` on `file://`.)
+
+---
+
+## World Heritage Explorer
 
 An interactive map of **every UNESCO World Heritage property** (1,273 sites as of the 2026 list),
 with area boundaries for landscapes, cultural / natural / mixed colour-coding, filters, search and
 links to each site's official UNESCO page.
-
-**Live site: https://richardszhu.github.io/unesco-map/**
 
 ![categories](https://img.shields.io/badge/cultural-991-c2562b) ![](https://img.shields.io/badge/natural-240-2e8b57) ![](https://img.shields.io/badge/mixed-42-7b55b5)
 
@@ -19,17 +40,7 @@ links to each site's official UNESCO page.
   <br><sub>Works on phones</sub>
 </p>
 
-## Run it
-
-```bash
-npm start            # → http://localhost:8000
-```
-
-No install is needed: the data and the map libraries are committed. (Node 18+ is the only requirement.
-Any static server works too, e.g. `python3 -m http.server -d public`. Opening `index.html` directly from
-disk won't work because browsers block `fetch` on `file://`.)
-
-## Features
+### Features
 
 - **All sites on one map**, clustered; cluster rings show the cultural/natural/mixed mix.
 - **Regions, not just points**: 796 properties are drawn as boundary polygons, coloured by category.
@@ -39,15 +50,13 @@ disk won't work because browsers block `fetch` on `file://`.)
 - **Cultural vs natural**: orange = cultural, green = natural, purple = mixed; sites *in danger* have a red ring.
 - **Details panel**: photo, inscription year, criteria, area, description, component parts of serial sites
   (shown on the map and clickable), nearby World Heritage sites, and an **Official UNESCO page ↗** link.
-- **Search** by site or country (accent-insensitive; press `/` to focus, `Enter` to open the top hit, `Esc` to clear).
 - **Filters**: category, region, country, inscription year range, in danger, has boundary, transboundary.
-  Sort by name, newest, oldest, largest or country. Tick **In view** to list only what is on screen.
-- 🎲 random site, deep links (`#site=274` opens Machu Picchu; back/forward works), basemaps
-  (street, OSM, light, terrain, satellite), works on phones.
+  Sort by name, newest, oldest, largest or country.
+- 🎲 random site, deep links (`world-heritage/#site=274` opens Machu Picchu).
 
-## Data
+### Data
 
-`npm run build-data` regenerates `public/data/` from public sources (takes about a minute):
+`npm run build-data:heritage` regenerates `public/world-heritage/data/` from public sources (takes about a minute):
 
 | Source | Used for |
 | --- | --- |
@@ -57,13 +66,53 @@ disk won't work because browsers block `fetch` on `file://`.)
 | [Wikidata](https://www.wikidata.org/) + [OpenStreetMap](https://www.openstreetmap.org/) via polygons.openstreetmap.fr | remaining boundaries (117 properties), sanity-checked against the site's location and inscribed area |
 
 Boundaries are simplified (detail scales with the size of the site), and polygons that cross the
-180° meridian are unwrapped so they draw correctly. The match logs (`scripts/wdpa-match.log`,
-`scripts/osm-match.log`) record every accepted and rejected match.
+180° meridian are unwrapped so they draw correctly. The match logs (`scripts/world-heritage/wdpa-match.log`,
+`scripts/world-heritage/osm-match.log`) record every accepted and rejected match.
+
+---
+
+## Travel Advisory Map
+
+Every **U.S. State Department Travel Advisory** (218 destinations) on a world map, coloured by level:
+1 · exercise normal precautions, 2 · exercise increased caution, 3 · reconsider travel, 4 · do not travel.
+
+![Countries coloured by travel advisory level, with the list sorted by highest level](docs/screenshots/travel-advisories.jpg)
+
+### Features
+
+- **Choropleth by level** with place names on top; islands and microstates too small to click get a
+  square marker at world zoom.
+- **Details panel**: level, date of the last update, risk indicators (crime, terrorism, unrest,
+  kidnapping, armed conflict, wrongful detention, health, natural hazards, landmines), the advisory
+  text, other advisories in the same region, and a link to the **full advisory on travel.state.gov ↗**.
+- **Filters**: level, risk indicator, region, recently updated. Sort by highest level, name, most
+  recently updated or region.
+- Deep links (`travel-advisories/#country=MEX` opens Mexico).
+
+Not an official government site: always check the full advisory before you travel.
+
+### Data
+
+`npm run build-data:advisories` regenerates `public/travel-advisories/data/` (takes a few seconds):
+
+| Source | Used for |
+| --- | --- |
+| [U.S. Department of State – Travel Advisories RSS feed](https://travel.state.gov/_res/rss/TAsTWs.xml) | every advisory: level, date, summary, risk indicators, link |
+| [Natural Earth 1:50m Admin 0 countries](https://www.naturalearthdata.com/) (v5.1.2, public domain) | country polygons |
+
+Advisories are matched to polygons by the ISO code in each advisory's URL. Places that have their own
+advisory but that Natural Earth folds into another country (French Guiana, Guadeloupe, Martinique,
+Bonaire, Saba and Sint Eustatius, Gaza, the West Bank) are cut out of the parent country.
+
+---
 
 ## Deploy
 
 Every push to `main` runs the tests and publishes `public/` to GitHub Pages
-(`.github/workflows/pages.yml`).
+(`.github/workflows/pages.yml`). Each map is a sub-URL of the site, and the landing page at the root
+links to them. Old links to the World Heritage map (`/#site=274`) redirect to `/world-heritage/#site=274`.
+
+`npm run build-data` refreshes the data of every map.
 
 ## Tests
 
@@ -71,13 +120,30 @@ Every push to `main` runs the tests and publishes `public/` to GitHub Pages
 npm test
 ```
 
-Checks the generated data (completeness, valid coordinates and geometry, known sites, boundaries
-close to their sites, no globe-wrapping polygons) and smoke-tests the server and assets.
+Checks each map's generated data (completeness, valid coordinates and geometry, known entries) and
+smoke-tests the server, the landing page and every map's assets.
 
 ## Layout
 
 ```
-public/            static web app (index.html, app.js, styles.css, data/, vendor/)
-scripts/           build-data.mjs (data pipeline), serve.mjs (static server), vendor.mjs
-tests/             node:test suites
+public/
+  index.html               landing page: pick a map
+  shared/map-kit.{js,css}  what every map shares: Leaflet map + basemaps, sidebar with search,
+                           lazily rendered result list and detail view, deep links, filter chips
+  world-heritage/          index.html, app.js, styles.css, data/
+  travel-advisories/       index.html, app.js, styles.css, data/
+  vendor/                  Leaflet, Leaflet.markercluster
+scripts/
+  world-heritage/build-data.mjs, travel-advisories/build-data.mjs   data pipelines
+  serve.mjs (static server), vendor.mjs
+tests/                     node:test suites
 ```
+
+### Adding a map
+
+1. Copy `public/travel-advisories/` to `public/<new-map>/` and change its `app.js`: load your data, draw
+   your layers, and wire the shared `ResultList`, `initSidebar`, `hashRoute` and `chipGroup` from
+   `../shared/map-kit.js`.
+2. Add a data pipeline in `scripts/<new-map>/build-data.mjs` and a `build-data:<new-map>` npm script.
+3. Add a card to `public/index.html` (with a 720px-wide thumbnail in `public/shared/thumbs/`) and an
+   entry in `MAPS` in `tests/server.test.mjs`.
