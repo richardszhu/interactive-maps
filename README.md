@@ -6,6 +6,17 @@ links to each site's official UNESCO page.
 
 ![categories](https://img.shields.io/badge/cultural-991-c2562b) ![](https://img.shields.io/badge/natural-240-2e8b57) ![](https://img.shields.io/badge/mixed-42-7b55b5)
 
+![Every World Heritage site on one map, clustered and colour-coded by category](docs/screenshots/overview.jpg)
+
+| Site details with official boundary (satellite basemap) | Filtering by country |
+| --- | --- |
+| ![Machu Picchu selected, showing its boundary on satellite imagery and the details panel](docs/screenshots/site-detail.jpg) | ![The 62 Italian sites, filtered by country](docs/screenshots/filters.jpg) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile.jpg" width="260" alt="Grand Canyon National Park on a phone">
+  <br><sub>Works on phones</sub>
+</p>
+
 ## Run it
 
 ```bash
