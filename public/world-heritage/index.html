@@ -6,6 +6,7 @@
   <title>World Heritage Explorer – every UNESCO World Heritage site on one map</title>
   <meta name="description" content="Interactive map of all UNESCO World Heritage properties, with boundaries for landscapes, filters and links to the official pages.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗺️%3C/text%3E%3C/svg%3E">
+  <script src="../shared/theme.js"></script>
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../vendor/markercluster/MarkerCluster.css">
   <link rel="stylesheet" href="../shared/map-kit.css">
@@ -21,7 +22,10 @@
             <h1>World Heritage Explorer</h1>
             <p class="subtitle" id="stats">Loading UNESCO World Heritage List…</p>
           </div>
-          <button id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Hide panel" title="Hide panel">▾</button>
+          <div class="brand-tools">
+            <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle dark mode">🌙</button>
+            <button id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Hide panel" title="Hide panel">▾</button>
+          </div>
         </div>
         <div class="search-wrap">
           <input id="search" type="search" placeholder="Search sites, countries…  ( / )" autocomplete="off" aria-label="Search sites">

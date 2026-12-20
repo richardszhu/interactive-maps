@@ -1,12 +1,14 @@
 /* Travel Advisory Map – U.S. State Department Travel Advisory levels on a world map. */
 import {
   $, esc, norm, highlight, matchesQuery, createMap, inBounds, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute, chipGroup,
+  ResultList, initSidebar, hashRoute, chipGroup, isDark, onThemeChange,
 } from '../shared/map-kit.js';
 
 const css = getComputedStyle(document.documentElement);
 const COLORS = Object.fromEntries([1, 2, 3, 4].map((l) => [l, css.getPropertyValue(`--l${l}`).trim()]));
-const NONE = css.getPropertyValue('--none').trim();
+// country borders and the no-advisory fill, per theme
+const EDGE = { light: { border: '#fff', outline: '#1d2433', none: css.getPropertyValue('--none').trim() }, dark: { border: '#1a1f28', outline: '#e4e8ef', none: '#3b424e' } };
+const edge = () => EDGE[isDark() ? 'dark' : 'light'];
 const TITLE = document.title;
 const ALL_LEVELS = () => new Set(['1', '2', '3', '4']);
 
@@ -40,6 +42,7 @@ const { map, basemaps, overlays, shapeRenderer } = createMap('map', { center: [2
 const shapeLayer = L.layerGroup().addTo(map);
 const dotLayer = L.layerGroup().addTo(map);
 L.control.layers(basemaps, { ...overlays, 'Small-country markers': dotLayer }, { position: 'topright', collapsed: true }).addTo(map);
+onThemeChange(() => shapeLayer.eachLayer((layer) => layer.resetStyle()));
 const DOT_MAX_ZOOM = 6;
 map.on('zoomend', () => {
   const show = map.getZoom() < DOT_MAX_ZOOM;
@@ -47,11 +50,12 @@ map.on('zoomend', () => {
 });
 
 function shapeStyle(a, { hover = false } = {}) {
-  if (!a) return { color: '#fff', weight: 0.6, fillColor: NONE, fillOpacity: 0.45, opacity: 1 };
+  const { border, outline, none } = edge();
+  if (!a) return { color: border, weight: 0.6, fillColor: none, fillOpacity: 0.45, opacity: 1 };
   const selected = a.id === state.selectedId;
   const visible = state.visibleIds.has(a.id);
   return {
-    color: selected ? '#1d2433' : hover ? '#1d2433' : '#fff',
+    color: selected || hover ? outline : border,
     weight: selected ? 2.5 : hover ? 1.8 : 0.6,
     opacity: 1,
     fillColor: COLORS[a.level],

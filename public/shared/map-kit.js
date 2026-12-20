@@ -56,6 +56,13 @@ export function matchesQuery(haystack, q) {
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
 
+// ------------------------------------------------------------------ theme (see theme.js)
+export const isDark = () => document.documentElement.dataset.theme === 'dark';
+/** Calls `fn(dark)` whenever the light/dark theme changes. */
+export function onThemeChange(fn) {
+  window.addEventListener('themechange', (e) => fn(e.detail.theme === 'dark'));
+}
+
 // ------------------------------------------------------------------ map
 export function createBasemaps() {
   return {
@@ -71,6 +78,10 @@ export function createBasemaps() {
       attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
       maxZoom: 16,
     }),
+    Dark: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
+      maxZoom: 16,
+    }),
     Terrain: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -82,10 +93,16 @@ export function createBasemaps() {
   };
 }
 
+const LABELS_URL = (dark) =>
+  `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`;
+
 /**
  * The world map every page starts from: zoom control top right, a scale bar, the shared basemaps,
  * a canvas-rendered 'shapes' pane under the markers and (optionally) a place-name label layer that
  * sits above the shapes so choropleths stay readable.
+ *
+ * `basemap` is the light-theme default; in the dark theme the map starts on the Dark basemap, and
+ * switching theme swaps between the two (unless the visitor picked another basemap, e.g. Satellite).
  */
 export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = 'Map', labels = false } = {}) {
   const map = L.map(id, {
@@ -102,7 +119,8 @@ export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = '
   );
 
   const basemaps = createBasemaps();
-  basemaps[basemap].addTo(map);
+  let base = basemaps[isDark() ? 'Dark' : basemap].addTo(map);
+  map.on('baselayerchange', (e) => (base = e.layer));
 
   map.createPane('shapes');
   map.getPane('shapes').style.zIndex = 390;
@@ -113,11 +131,17 @@ export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = '
     map.createPane('labels');
     map.getPane('labels').style.zIndex = 450;
     map.getPane('labels').style.pointerEvents = 'none';
-    overlays['Place names'] = L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      { pane: 'labels', maxZoom: 16, attribution: '' }
-    ).addTo(map);
+    overlays['Place names'] = L.tileLayer(LABELS_URL(isDark()), { pane: 'labels', maxZoom: 16, attribution: '' }).addTo(map);
   }
+
+  onThemeChange((dark) => {
+    overlays['Place names']?.setUrl(LABELS_URL(dark));
+    const [from, to] = dark ? [basemaps[basemap], basemaps.Dark] : [basemaps.Dark, basemaps[basemap]];
+    if (base !== from || from === to) return;
+    map.removeLayer(from);
+    base = to.addTo(map);
+    to.bringToBack(); // (the layers control sees the add and updates its radio buttons)
+  });
   return { map, basemaps, overlays, shapeRenderer };
 }
 

@@ -9,6 +9,9 @@ Explorable world maps built on open data, sharing one map toolkit.
 | [World Heritage Explorer](#world-heritage-explorer): every UNESCO World Heritage site | [/world-heritage/](https://richardszhu.github.io/interactive-maps/world-heritage/) |
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
 
+Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
+(the choice is remembered). The maps switch to a dark basemap with it.
+
 ## Run it
 
 ```bash
