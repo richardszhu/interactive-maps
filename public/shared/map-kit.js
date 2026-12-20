@@ -97,6 +97,9 @@ export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = '
   }).setView(center, zoom);
   L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
+  map.attributionControl.setPrefix(
+    'Made by <a href="https://github.com/richardszhu" target="_blank" rel="noopener">Richard Zhu</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'
+  );
 
   const basemaps = createBasemaps();
   basemaps[basemap].addTo(map);
