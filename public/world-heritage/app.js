@@ -57,7 +57,7 @@ const el = {
 };
 
 // ------------------------------------------------------------------ map
-const { map, basemaps, shapeRenderer } = createMap('map');
+const { map, basemaps, shapeRenderer } = createMap('map', { darkBasemap: 'Dark streets' });
 
 const boundaryLayer = L.layerGroup().addTo(map);
 const approxLayer = L.layerGroup().addTo(map);

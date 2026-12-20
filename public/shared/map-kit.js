@@ -78,6 +78,12 @@ export function createBasemaps() {
       attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
       maxZoom: 16,
     }),
+    // the street map with its colours inverted (see .tiles-invert in map-kit.css): keeps all the detail
+    'Dark streets': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors',
+      maxZoom: 19,
+      className: 'tiles-invert',
+    }),
     Dark: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
       maxZoom: 16,
@@ -101,10 +107,10 @@ const LABELS_URL = (dark) =>
  * a canvas-rendered 'shapes' pane under the markers and (optionally) a place-name label layer that
  * sits above the shapes so choropleths stay readable.
  *
- * `basemap` is the light-theme default; in the dark theme the map starts on the Dark basemap, and
- * switching theme swaps between the two (unless the visitor picked another basemap, e.g. Satellite).
+ * `basemap` is the light-theme default and `darkBasemap` the dark-theme one; switching theme swaps
+ * between the two (unless the visitor picked another basemap, e.g. Satellite).
  */
-export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = 'Map', labels = false } = {}) {
+export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = 'Map', darkBasemap = 'Dark', labels = false } = {}) {
   const map = L.map(id, {
     worldCopyJump: true,
     zoomControl: false,
@@ -119,7 +125,7 @@ export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = '
   );
 
   const basemaps = createBasemaps();
-  let base = basemaps[isDark() ? 'Dark' : basemap].addTo(map);
+  let base = basemaps[isDark() ? darkBasemap : basemap].addTo(map);
   map.on('baselayerchange', (e) => (base = e.layer));
 
   map.createPane('shapes');
@@ -136,7 +142,7 @@ export function createMap(id = 'map', { center = [25, 10], zoom = 3, basemap = '
 
   onThemeChange((dark) => {
     overlays['Place names']?.setUrl(LABELS_URL(dark));
-    const [from, to] = dark ? [basemaps[basemap], basemaps.Dark] : [basemaps.Dark, basemaps[basemap]];
+    const [from, to] = dark ? [basemaps[basemap], basemaps[darkBasemap]] : [basemaps[darkBasemap], basemaps[basemap]];
     if (base !== from || from === to) return;
     map.removeLayer(from);
     base = to.addTo(map);
