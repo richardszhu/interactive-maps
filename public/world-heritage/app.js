@@ -92,9 +92,10 @@ function clusterIcon(c) {
   const sites = new Set(c.getAllChildMarkers().map((m) => m.options.site));
   const n = sites.size;
   if (n === 1) {
-    // several parts of one serial site: draw it as that site's pin, not a "1" bubble
+    // several pins of one serial site: draw them as one pin (the site's own if it is among them), not a "1" bubble
     const [site] = sites;
-    const icon = pinIcon(site);
+    const hasMain = c.getAllChildMarkers().some((m) => !m.options.part);
+    const icon = hasMain ? pinIcon(site) : partIcon(site);
     icon.options.html = icon.options.html.replace('<div ', `<div title="${esc(site.name)}" `);
     return icon;
   }
@@ -109,6 +110,16 @@ function clusterIcon(c) {
     html: `<div class="wh-cluster" style="width:${size}px;height:${size}px;background:${bg}"><span style="width:${inner}px;height:${inner}px">${n}</span></div>`,
     className: '',
     iconSize: [size, size],
+  });
+}
+
+/** A secondary part of a serial site: a small hollow ring, so one site's parts don't read as many sites. */
+function partIcon(site) {
+  return L.divIcon({
+    html: `<div class="part-pin" style="--c:${COLORS[site.category]}"></div>`,
+    className: '',
+    iconSize: [13, 13],
+    iconAnchor: [6.5, 6.5],
   });
 }
 
@@ -203,7 +214,7 @@ function initSites(sites, meta) {
     m.on('click', () => selectSite(s.id));
     state.markers.set(s.id, m);
     const parts = farParts(s).map(([lat, lon, name]) => {
-      const pm = L.marker([lat, lon], { icon: pinIcon(s), site: s, riseOnHover: true, keyboard: false });
+      const pm = L.marker([lat, lon], { icon: partIcon(s), site: s, part: true, riseOnHover: true, keyboard: false });
       pm.bindTooltip(`${esc(s.name)}<small>${name ? `${esc(name)} · ` : ''}one of ${s.components.length} parts</small>`, {
         className: 'site-tip', direction: 'top', offset: [0, -8],
       });
@@ -362,7 +373,7 @@ const list = new ResultList({
   onHover(id, on) {
     if (id === state.selectedId) return;
     highlightShape(id, on, true);
-    for (const m of sitePins(id)) m?._icon?.querySelector('.site-pin')?.classList.toggle('selected', on);
+    for (const m of sitePins(id)) m?._icon?.querySelector('.site-pin, .part-pin')?.classList.toggle('selected', on);
   },
 });
 
