@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travel Advisory Map – U.S. State Department advisory levels for every country</title>
+  <meta name="description" content="Interactive world map of U.S. State Department Travel Advisory levels, with risk indicators, filters and links to each official advisory.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗺️%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="../shared/map-kit.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" aria-label="Explore advisories">
+      <header class="brand">
+        <div class="brand-row">
+          <div>
+            <a class="home-link" href="../">← All maps</a>
+            <h1>Travel Advisory Map</h1>
+            <p class="subtitle" id="stats">Loading U.S. State Department Travel Advisories…</p>
+          </div>
+          <button id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Hide panel" title="Hide panel">▾</button>
+        </div>
+        <div class="search-wrap">
+          <input id="search" type="search" placeholder="Search countries, regions…  ( / )" autocomplete="off" aria-label="Search countries">
+        </div>
+      </header>
+
+      <section id="list-view">
+        <div class="filters">
+          <div class="chips" role="group" aria-label="Advisory level">
+            <label class="chip" style="--c:var(--l1)" title="Exercise Normal Precautions"><input type="checkbox" name="level" value="1" checked><span class="dot"></span>Level 1 <em data-count="1"></em></label>
+            <label class="chip" style="--c:var(--l2)" title="Exercise Increased Caution"><input type="checkbox" name="level" value="2" checked><span class="dot"></span>Level 2 <em data-count="2"></em></label>
+            <label class="chip" style="--c:var(--l3)" title="Reconsider Travel"><input type="checkbox" name="level" value="3" checked><span class="dot"></span>Level 3 <em data-count="3"></em></label>
+            <label class="chip" style="--c:var(--l4)" title="Do Not Travel"><input type="checkbox" name="level" value="4" checked><span class="dot"></span>Level 4 <em data-count="4"></em></label>
+          </div>
+
+          <details id="more-filters">
+            <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
+            <div class="filter-grid">
+              <label>Risk
+                <select id="risk"><option value="">Any risk</option></select>
+              </label>
+              <label>Region
+                <select id="region"><option value="">All regions</option></select>
+              </label>
+              <label>Updated
+                <select id="updated">
+                  <option value="">Any time</option>
+                  <option value="30">In the last 30 days</option>
+                  <option value="90">In the last 90 days</option>
+                  <option value="365">In the last year</option>
+                </select>
+              </label>
+              <button id="reset-filters" class="link-btn" type="button">Reset all filters</button>
+            </div>
+          </details>
+        </div>
+
+        <div class="list-toolbar">
+          <span id="result-count" aria-live="polite"></span>
+          <div class="list-tools">
+            <label class="check small" title="Only list countries visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
+            <select id="sort" aria-label="Sort">
+              <option value="level-desc">Highest level</option>
+              <option value="name">A–Z</option>
+              <option value="updated">Recently updated</option>
+              <option value="region">Region</option>
+            </select>
+          </div>
+        </div>
+        <ul id="results" class="results" role="list"></ul>
+      </section>
+
+      <section id="detail-view" hidden>
+        <button id="back" class="link-btn back-btn" type="button">← Back to list</button>
+        <article id="detail"></article>
+      </section>
+
+      <footer class="credits">
+        Data: <a href="https://travel.state.gov/en/international-travel/travel-advisories.html" target="_blank" rel="noopener">U.S. Department of State</a>
+        · borders: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>
+        <span id="generated"></span>
+        <div class="disclaimer">Not an official government site. Always check the full advisory before you travel.</div>
+      </footer>
+    </aside>
+
+    <main id="map-wrap">
+      <div id="map" role="application" aria-label="Map of travel advisory levels"></div>
+      <button id="sidebar-open" class="map-btn mobile-only" hidden>☰ Countries</button>
+      <div id="legend" class="legend">
+        <div class="legend-title">Travel Advisory</div>
+        <div><span class="sq" style="--c:var(--l1)"></span>1 · Exercise normal precautions</div>
+        <div><span class="sq" style="--c:var(--l2)"></span>2 · Exercise increased caution</div>
+        <div><span class="sq" style="--c:var(--l3)"></span>3 · Reconsider travel</div>
+        <div><span class="sq" style="--c:var(--l4)"></span>4 · Do not travel</div>
+        <div class="legend-sep"></div>
+        <div><span class="sq" style="--c:var(--none)"></span>No advisory / United States</div>
+      </div>
+      <div id="loading" class="loading"><div class="spinner"></div>Loading advisories…</div>
+    </main>
+  </div>
+
+  <script src="../vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

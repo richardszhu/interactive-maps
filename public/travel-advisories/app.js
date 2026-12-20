@@ -1,0 +1,385 @@
+/* Travel Advisory Map – U.S. State Department Travel Advisory levels on a world map. */
+import {
+  $, esc, norm, highlight, matchesQuery, createMap, inBounds, loadJSON, showLoadError,
+  ResultList, initSidebar, hashRoute, chipGroup,
+} from '../shared/map-kit.js';
+
+const css = getComputedStyle(document.documentElement);
+const COLORS = Object.fromEntries([1, 2, 3, 4].map((l) => [l, css.getPropertyValue(`--l${l}`).trim()]));
+const NONE = css.getPropertyValue('--none').trim();
+const TITLE = document.title;
+const ALL_LEVELS = () => new Set(['1', '2', '3', '4']);
+
+// ------------------------------------------------------------------ state
+const state = {
+  advisories: [],
+  byId: new Map(),
+  layers: new Map(), // id -> [L.GeoJSON, …] (a few advisories cover several Natural Earth units)
+  dots: new Map(), // id -> L.Marker, for places too small to click at world zoom
+  filtered: [],
+  visibleIds: new Set(),
+  selectedId: null,
+  filters: { q: '', levels: ALL_LEVELS(), risk: '', region: '', updated: '', inView: false },
+  sort: 'level-desc',
+};
+
+const el = {
+  stats: $('#stats'),
+  risk: $('#risk'),
+  region: $('#region'),
+  updated: $('#updated'),
+  inView: $('#in-view'),
+  sort: $('#sort'),
+  detail: $('#detail'),
+  loading: $('#loading'),
+  activeFilterCount: $('#active-filter-count'),
+};
+
+// ------------------------------------------------------------------ map
+const { map, basemaps, overlays, shapeRenderer } = createMap('map', { center: [25, 10], zoom: 2, basemap: 'Light', labels: true });
+const shapeLayer = L.layerGroup().addTo(map);
+const dotLayer = L.layerGroup().addTo(map);
+L.control.layers(basemaps, { ...overlays, 'Small-country markers': dotLayer }, { position: 'topright', collapsed: true }).addTo(map);
+const DOT_MAX_ZOOM = 6;
+map.on('zoomend', () => {
+  const show = map.getZoom() < DOT_MAX_ZOOM;
+  map.getPane('markerPane').style.display = show ? '' : 'none';
+});
+
+function shapeStyle(a, { hover = false } = {}) {
+  if (!a) return { color: '#fff', weight: 0.6, fillColor: NONE, fillOpacity: 0.45, opacity: 1 };
+  const selected = a.id === state.selectedId;
+  const visible = state.visibleIds.has(a.id);
+  return {
+    color: selected ? '#1d2433' : hover ? '#1d2433' : '#fff',
+    weight: selected ? 2.5 : hover ? 1.8 : 0.6,
+    opacity: 1,
+    fillColor: COLORS[a.level],
+    fillOpacity: visible || selected ? (selected ? 0.85 : hover ? 0.8 : 0.62) : 0.1,
+  };
+}
+
+function tooltipHtml(a, name) {
+  if (!a) return `${esc(name)}<small>${name === 'United States of America' || /^(Puerto Rico|Guam|U\.S\.|American Samoa|N\. Mariana)/.test(name) ? 'United States' : 'No State Department advisory'}</small>`;
+  return `<span style="--c:${COLORS[a.level]}"><b>${a.level}</b></span>${esc(a.name)}<small>Level ${a.level}: ${esc(a.levelText)}</small>`;
+}
+
+function dotIcon(a, selected = false) {
+  return L.divIcon({
+    html: `<div class="adv-dot${selected ? ' selected' : ''}" style="--c:${COLORS[a.level]}"></div>`,
+    className: '',
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+  });
+}
+
+function setStyle(id, opts) {
+  const a = state.byId.get(id);
+  for (const layer of state.layers.get(id) || []) layer.setStyle(shapeStyle(a, opts));
+}
+
+// ------------------------------------------------------------------ data
+async function load() {
+  try {
+    const [{ meta, advisories }, shapes] = await Promise.all([loadJSON('data/advisories.json'), loadJSON('data/shapes.json')]);
+    init(advisories, shapes, meta);
+    el.loading.hidden = true;
+    router.route();
+  } catch (err) {
+    showLoadError(el.loading, err);
+  }
+}
+
+function init(advisories, shapes, meta) {
+  state.advisories = advisories;
+  for (const a of advisories) {
+    a._sortName = norm(a.name).trim();
+    a._search = norm(`${a.name} ${a.region} level ${a.level} ${a.levelText} ${a.risks.join(' ')}`);
+    a._updated = a.updated ? Date.parse(a.updated) : 0;
+    state.byId.set(a.id, a);
+  }
+
+  for (const f of shapes.features) {
+    const a = f.properties.id ? state.byId.get(f.properties.id) : null;
+    const layer = L.geoJSON(f, { renderer: shapeRenderer, style: () => shapeStyle(a) });
+    layer.bindTooltip(tooltipHtml(a, f.properties.name), { className: 'site-tip', sticky: true });
+    if (a) {
+      layer.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        select(a.id);
+      });
+      layer.on('mouseover', () => a.id !== state.selectedId && setStyle(a.id, { hover: true }));
+      layer.on('mouseout', () => a.id !== state.selectedId && setStyle(a.id));
+      if (!state.layers.has(a.id)) state.layers.set(a.id, []);
+      state.layers.get(a.id).push(layer);
+    }
+    shapeLayer.addLayer(layer);
+  }
+  for (const a of advisories) {
+    if (!a.small) continue;
+    const m = L.marker([a.lat, a.lon], { icon: dotIcon(a), keyboard: false, riseOnHover: true });
+    m.bindTooltip(tooltipHtml(a), { className: 'site-tip', direction: 'top', offset: [0, -6] });
+    m.on('click', () => select(a.id));
+    state.dots.set(a.id, m);
+    dotLayer.addLayer(m);
+  }
+
+  // filter options
+  const risks = new Map();
+  advisories.forEach((a) => a.risks.forEach((r) => risks.set(r, (risks.get(r) || 0) + 1)));
+  el.risk.append(...[...risks].sort((a, b) => b[1] - a[1]).map(([r, n]) => new Option(`${cap(r)} (${n})`, r)));
+  const regions = [...new Set(advisories.map((a) => a.region).filter(Boolean))].sort();
+  el.region.append(...regions.map((r) => new Option(r, r)));
+  for (const l of [1, 2, 3, 4]) $(`[data-count="${l}"]`).textContent = advisories.filter((a) => a.level === l).length;
+
+  const high = advisories.filter((a) => a.level >= 3).length;
+  el.stats.textContent = `${advisories.length} Travel Advisories · ${high} at Level 3 or 4`;
+  if (meta?.generated) $('#generated').textContent = ` · updated ${meta.generated.slice(0, 10)}`;
+
+  applyFilters();
+}
+
+// ------------------------------------------------------------------ filtering
+function matches(a, f) {
+  if (!f.levels.has(String(a.level))) return false;
+  if (f.risk && !a.risks.includes(f.risk)) return false;
+  if (f.region && a.region !== f.region) return false;
+  if (f.updated && Date.now() - a._updated > Number(f.updated) * 864e5) return false;
+  return matchesQuery(a._search, f.q);
+}
+
+function applyFilters({ fit = false } = {}) {
+  const f = state.filters;
+  state.filtered = state.advisories.filter((a) => matches(a, f));
+  state.visibleIds = new Set(state.filtered.map((a) => a.id));
+  for (const a of state.advisories) {
+    setStyle(a.id);
+    const dot = state.dots.get(a.id);
+    if (dot) {
+      const show = state.visibleIds.has(a.id) || a.id === state.selectedId;
+      if (show && !dotLayer.hasLayer(dot)) dotLayer.addLayer(dot);
+      else if (!show) dotLayer.removeLayer(dot);
+    }
+  }
+  updateFilterBadge();
+  renderList();
+  if (fit && state.filtered.length && state.filtered.length < state.advisories.length) {
+    const b = L.latLngBounds(state.filtered.flatMap((a) => [[a.bbox[1], a.bbox[0]], [a.bbox[3], a.bbox[2]]]));
+    map.fitBounds(b.pad(0.05), { maxZoom: 6 });
+  }
+}
+
+function updateFilterBadge() {
+  const f = state.filters;
+  const n = [f.risk, f.region, f.updated].filter(Boolean).length;
+  el.activeFilterCount.hidden = n === 0;
+  el.activeFilterCount.textContent = n;
+}
+
+// ------------------------------------------------------------------ list
+const SORTS = {
+  'level-desc': (a, b) => b.level - a.level || a._sortName.localeCompare(b._sortName),
+  name: (a, b) => a._sortName.localeCompare(b._sortName),
+  updated: (a, b) => b._updated - a._updated || a._sortName.localeCompare(b._sortName),
+  region: (a, b) => (a.region || '').localeCompare(b.region || '') || b.level - a.level || a._sortName.localeCompare(b._sortName),
+};
+
+const list = new ResultList({
+  listEl: $('#results'),
+  countEl: $('#result-count'),
+  noun: ['advisory', 'advisories'],
+  row(a, q) {
+    const meta = [a.region, a.risks.length ? a.risks.join(', ') : null, state.sort === 'updated' ? fmtDate(a.updated) : null]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      color: COLORS[a.level],
+      html: `<div class="r-name"><span class="r-level">L${a.level}</span>${highlight(a.name, q)}</div><div class="r-meta">${highlight(meta, q)}</div>`,
+    };
+  },
+  onSelect: (id) => select(id),
+  onHover(id, on) {
+    if (id !== state.selectedId) setStyle(id, { hover: on });
+  },
+});
+
+function renderList() {
+  let items = state.filtered;
+  if (state.filters.inView) {
+    const b = map.getBounds();
+    items = items.filter((a) => inBounds(b, a.lat, a.lon));
+  }
+  list.set([...items].sort(SORTS[state.sort]), state.advisories.length, state.filters.q);
+}
+
+// ------------------------------------------------------------------ selection / detail
+function select(id, { fly = true, updateHash = true } = {}) {
+  const a = state.byId.get(id);
+  if (!a) return;
+  const prev = state.selectedId;
+  state.selectedId = id;
+  if (prev && prev !== id) restyle(prev);
+  restyle(id);
+  for (const layer of state.layers.get(id) || []) layer.bringToFront();
+
+  renderDetail(a);
+  list.setActive(id);
+  if (fly) flyTo(a);
+  if (updateHash) router.push(id);
+  document.title = `${a.name}: Level ${a.level} – Travel Advisory Map`;
+}
+
+function restyle(id) {
+  setStyle(id);
+  const a = state.byId.get(id);
+  const dot = state.dots.get(id);
+  if (dot) {
+    dot.setIcon(dotIcon(a, id === state.selectedId));
+    if (id === state.selectedId && !dotLayer.hasLayer(dot)) dotLayer.addLayer(dot);
+    if (id !== state.selectedId && !state.visibleIds.has(id)) dotLayer.removeLayer(dot);
+  }
+}
+
+function clearSelection({ updateHash = true } = {}) {
+  const id = state.selectedId;
+  state.selectedId = null;
+  if (id) restyle(id);
+  sidebar.showDetail(false);
+  list.setActive(null);
+  document.title = TITLE;
+  if (updateHash) router.clear();
+}
+
+function flyTo(a) {
+  const [w, s, e, n] = a.bbox;
+  // countries spanning the antimeridian (Russia, Fiji, …) would zoom out to the whole world
+  if (e - w > 300) map.flyTo([a.lat, a.lon], 3, { duration: 0.9 });
+  else map.flyToBounds([[s, w], [n, e]], { padding: [30, 30], maxZoom: a.small ? 9 : 6, duration: 0.9 });
+}
+
+function renderDetail(a) {
+  const others = state.advisories
+    .filter((o) => o.id !== a.id && o.region === a.region)
+    .sort(SORTS['level-desc']);
+  el.detail.innerHTML = `
+    <div class="d-body">
+      <div class="d-level l${a.level}" style="--c:${COLORS[a.level]}">
+        <b>${a.level}</b>
+        <div><span>Level ${a.level}</span><strong>${esc(a.levelText)}</strong></div>
+      </div>
+      <h2>${esc(a.name)}</h2>
+      <div class="d-states">${esc(a.region || '')}${a.updated ? ` · advisory updated ${fmtDate(a.updated)}` : ''}</div>
+      ${a.risks.length ? `<div class="d-tags">${a.risks.map((r) => `<span class="tag risk-tag">${esc(cap(r))}</span>`).join('')}</div>` : ''}
+      <div class="d-actions">
+        <a class="btn primary" href="${esc(a.url)}" target="_blank" rel="noopener">Full advisory on travel.state.gov ↗</a>
+        <button class="btn" type="button" data-act="zoom">Zoom to country</button>
+      </div>
+      <div class="d-advisory">${sanitize(a.html)}</div>
+      <div class="d-note">Summary from the State Department's Travel Advisories feed. Read the full advisory for area-specific levels and the latest details.</div>
+      ${others.length ? `
+        <div class="d-nearby">
+          <h3>Elsewhere in ${esc(a.region)}</h3>
+          <ul>${others.map((o) => `<li data-id="${esc(o.id)}" style="--c:${COLORS[o.level]}"><span class="dot"></span><b>${esc(o.name)}</b><em>Level ${o.level}</em></li>`).join('')}</ul>
+        </div>` : ''}
+    </div>`;
+  sidebar.showDetail(true);
+}
+
+el.detail.addEventListener('click', (e) => {
+  if (e.target.closest('[data-act="zoom"]')) flyTo(state.byId.get(state.selectedId));
+  const near = e.target.closest('.d-nearby li[data-id]');
+  if (near) select(near.dataset.id);
+});
+
+/** The feed's advisory HTML, reduced to a few formatting tags; links open in a new tab. */
+const ALLOWED = new Set(['P', 'B', 'STRONG', 'I', 'EM', 'UL', 'OL', 'LI', 'H5', 'BR', 'A']);
+function sanitize(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+  const out = document.createElement('div');
+  (function copy(from, to) {
+    for (const node of from.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        to.append(node.textContent);
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        if (!ALLOWED.has(node.tagName)) {
+          copy(node, to); // unwrap
+          continue;
+        }
+        const el = document.createElement(node.tagName);
+        if (node.tagName === 'A') {
+          const href = node.getAttribute('href') || '';
+          if (!/^https?:\/\//i.test(href)) {
+            copy(node, to);
+            continue;
+          }
+          el.href = href;
+          el.target = '_blank';
+          el.rel = 'noopener';
+        }
+        copy(node, el);
+        to.append(el);
+      }
+    }
+  })(doc.body.firstChild, out);
+  // the first line repeats the level ("Do not travel"), which the header already shows
+  if (out.firstChild?.nodeType === Node.TEXT_NODE) out.firstChild.remove();
+  return out.innerHTML;
+}
+
+// ------------------------------------------------------------------ routing
+const router = hashRoute('country', (id) => {
+  if (id && state.byId.has(id)) select(id, { updateHash: false });
+  else if (state.selectedId) clearSelection({ updateHash: false });
+});
+
+// ------------------------------------------------------------------ controls
+const sidebar = initSidebar({
+  map,
+  onSearch(q) {
+    state.filters.q = q;
+    if (sidebar.detailOpen) clearSelection();
+    applyFilters();
+  },
+  onEnter: () => list.items.length && select(list.items[0].id),
+  onBack: () => clearSelection(),
+  onEscape: () => state.selectedId && clearSelection(),
+});
+
+const resetLevels = chipGroup('level', (levels) => {
+  state.filters.levels = levels;
+  applyFilters();
+});
+for (const key of ['risk', 'region', 'updated']) {
+  el[key].addEventListener('change', () => {
+    state.filters[key] = el[key].value;
+    applyFilters({ fit: key === 'region' });
+  });
+}
+el.inView.addEventListener('change', () => {
+  state.filters.inView = el.inView.checked;
+  renderList();
+});
+map.on('moveend', () => state.filters.inView && renderList());
+el.sort.addEventListener('change', () => {
+  state.sort = el.sort.value;
+  renderList();
+});
+$('#reset-filters').addEventListener('click', () => {
+  Object.assign(state.filters, { q: '', levels: resetLevels(), risk: '', region: '', updated: '' });
+  sidebar.clearSearch();
+  el.risk.value = el.region.value = el.updated.value = '';
+  applyFilters();
+});
+
+// ------------------------------------------------------------------ utils
+function cap(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function fmtDate(iso) {
+  return iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+}
+
+// expose for debugging / tests
+window.TAM = { state, map, select, clearSelection, applyFilters };
+
+load();

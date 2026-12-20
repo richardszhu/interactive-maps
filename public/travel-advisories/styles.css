@@ -1,0 +1,38 @@
+/* Travel Advisory Map – what this map adds to ../shared/map-kit.css */
+:root {
+  /* the State Department's own advisory colours */
+  --l1: #2f6db5;
+  --l2: #e8b51d;
+  --l3: #e2731d;
+  --l4: #c8102e;
+  --none: #c4c9d1;
+}
+
+.results li::before { border-radius: 3px; }
+.results .r-level { float: right; font-size: 11px; font-weight: 700; color: var(--c); margin-left: 8px; }
+
+.sq { display: inline-block; width: 14px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); opacity: .8; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+
+.d-level {
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 -16px 14px; padding: 14px 16px;
+  background: var(--c); color: #fff;
+}
+.d-level b { font-size: 34px; line-height: 1; font-weight: 800; }
+.d-level span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; opacity: .85; }
+.d-level strong { font-size: 17px; }
+.d-level.l2 { color: #1d2433; }
+.d-body { padding-top: 0; }
+.d-advisory { font-size: 13.5px; line-height: 1.55; color: #2e3646; }
+.d-advisory h5 { font-size: 13px; margin: 16px 0 4px; color: var(--ink); }
+.d-advisory p { margin: 6px 0; }
+.d-advisory ul { margin: 4px 0; padding-left: 20px; }
+.d-advisory li { margin: 2px 0; }
+.risk-tag { background: #eef1f5; color: var(--ink); font-weight: 500; }
+
+.credits .disclaimer { margin-top: 3px; font-style: italic; }
+
+.adv-dot { width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.adv-dot.selected { transform: scale(1.5); }
+
+.leaflet-tooltip.site-tip b { display: inline-block; min-width: 16px; text-align: center; border-radius: 3px; padding: 0 3px; margin-right: 4px; color: #fff; background: var(--c); }

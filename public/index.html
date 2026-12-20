@@ -3,110 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>World Heritage Explorer – every UNESCO World Heritage site on one map</title>
-  <meta name="description" content="Interactive map of all UNESCO World Heritage properties, with boundaries for landscapes, filters and links to the official pages.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c2562b'/%3E%3Cpath d='M16 6 4 26h24z' fill='%23fff' opacity='.9'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css">
-  <link rel="stylesheet" href="styles.css">
+  <title>Interactive Maps</title>
+  <meta name="description" content="Interactive world maps: every UNESCO World Heritage site, and U.S. State Department travel advisory levels.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗺️%3C/text%3E%3C/svg%3E">
+  <script>
+    // links to the World Heritage map from before it moved to /world-heritage/ (e.g. /#site=274)
+    if (/^#site=/.test(location.hash)) location.replace('world-heritage/' + location.hash);
+  </script>
+  <style>
+    :root {
+      --ink: #1d2433; --muted: #5d6676; --line: #e3e6ec; --bg: #f7f8fa; --accent: #0b6bcb;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; }
+    main { max-width: 980px; width: 100%; margin: 0 auto; padding: 56px 24px 32px; flex: 1; }
+    h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.4px; }
+    .lead { color: var(--muted); margin: 0 0 32px; font-size: 15px; }
+    .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
+    .card {
+      display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+      overflow: hidden; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s;
+    }
+    .card:hover, .card:focus-visible { box-shadow: 0 6px 24px rgba(29, 36, 51, .14); transform: translateY(-2px); }
+    .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #dfe7ee; border-bottom: 1px solid var(--line); }
+    .card div { padding: 14px 16px 16px; }
+    .card h2 { font-size: 17px; margin: 0 0 4px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+    .card .go { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
+    footer { text-align: center; font-size: 12px; color: var(--muted); padding: 16px; }
+    footer a { color: var(--muted); }
+  </style>
 </head>
 <body>
-  <div id="app">
-    <aside id="sidebar" aria-label="Explore sites">
-      <header class="brand">
-        <div class="brand-row">
-          <div>
-            <h1>World Heritage Explorer</h1>
-            <p class="subtitle" id="stats">Loading UNESCO World Heritage List…</p>
-          </div>
-          <button id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Hide panel" title="Hide panel">▾</button>
+  <main>
+    <h1>🗺️ Interactive Maps</h1>
+    <p class="lead">Explorable world maps built on open data.</p>
+    <div class="maps">
+      <a class="card" href="world-heritage/">
+        <img src="shared/thumbs/world-heritage.jpg" alt="World Heritage Explorer: sites clustered and colour-coded on a world map" loading="lazy">
+        <div>
+          <h2>World Heritage Explorer</h2>
+          <p>Every UNESCO World Heritage site, with boundaries for landscapes, cultural / natural / mixed colour-coding and filters.</p>
+          <span class="go">Open map →</span>
         </div>
-        <div class="search-wrap">
-          <input id="search" type="search" placeholder="Search sites, countries…  ( / )" autocomplete="off" aria-label="Search sites">
+      </a>
+      <a class="card" href="travel-advisories/">
+        <img src="shared/thumbs/travel-advisories.jpg" alt="Travel Advisory Map: countries coloured by U.S. advisory level" loading="lazy">
+        <div>
+          <h2>Travel Advisory Map</h2>
+          <p>U.S. State Department Travel Advisory levels for every country, with risk indicators and links to each full advisory.</p>
+          <span class="go">Open map →</span>
         </div>
-      </header>
-
-      <section id="list-view">
-        <div class="filters">
-          <div class="cat-toggles" role="group" aria-label="Category">
-            <label class="chip cat-Cultural"><input type="checkbox" name="cat" value="Cultural" checked><span class="dot"></span>Cultural <em data-count="Cultural"></em></label>
-            <label class="chip cat-Natural"><input type="checkbox" name="cat" value="Natural" checked><span class="dot"></span>Natural <em data-count="Natural"></em></label>
-            <label class="chip cat-Mixed"><input type="checkbox" name="cat" value="Mixed" checked><span class="dot"></span>Mixed <em data-count="Mixed"></em></label>
-          </div>
-
-          <details id="more-filters">
-            <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
-            <div class="filter-grid">
-              <label>Region
-                <select id="region"><option value="">All regions</option></select>
-              </label>
-              <label>Country
-                <select id="country"><option value="">All countries</option></select>
-              </label>
-              <div class="year-range">
-                <span>Inscribed <output id="year-label"></output></span>
-                <div class="dual-range">
-                  <input type="range" id="year-min" aria-label="Earliest inscription year">
-                  <input type="range" id="year-max" aria-label="Latest inscription year">
-                </div>
-              </div>
-              <label class="check"><input type="checkbox" id="danger"> Only sites <b class="danger-text">in danger</b></label>
-              <label class="check"><input type="checkbox" id="has-boundary"> Only sites with a mapped boundary</label>
-              <label class="check"><input type="checkbox" id="transboundary"> Only transboundary sites</label>
-              <button id="reset-filters" class="link-btn" type="button">Reset all filters</button>
-            </div>
-          </details>
-        </div>
-
-        <div class="list-toolbar">
-          <span id="result-count" aria-live="polite"></span>
-          <div class="list-tools">
-            <label class="check small" title="Only list sites visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
-            <select id="sort" aria-label="Sort">
-              <option value="name">A–Z</option>
-              <option value="year-desc">Newest</option>
-              <option value="year-asc">Oldest</option>
-              <option value="area-desc">Largest</option>
-              <option value="country">Country</option>
-            </select>
-            <button id="random" class="icon-btn" title="Surprise me: random site" aria-label="Random site">🎲</button>
-          </div>
-        </div>
-        <ul id="results" class="results" role="list"></ul>
-      </section>
-
-      <section id="detail-view" hidden>
-        <button id="back" class="link-btn back-btn" type="button">← Back to list</button>
-        <article id="detail"></article>
-      </section>
-
-      <footer class="credits">
-        Data: <a href="https://whc.unesco.org/en/list/" target="_blank" rel="noopener">UNESCO World Heritage Centre</a>
-        · boundaries: UNESCO, <a href="https://www.protectedplanet.net/" target="_blank" rel="noopener">WDPA</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>
-        <span id="generated"></span>
-      </footer>
-    </aside>
-
-    <main id="map-wrap">
-      <div id="map" role="application" aria-label="Map of World Heritage sites"></div>
-      <button id="sidebar-open" class="map-btn mobile-only" hidden>☰ Sites</button>
-      <div id="legend" class="legend">
-        <div class="legend-title">Legend</div>
-        <div><span class="sw sw-Cultural"></span>Cultural</div>
-        <div><span class="sw sw-Natural"></span>Natural</div>
-        <div><span class="sw sw-Mixed"></span>Mixed</div>
-        <div><span class="sw sw-danger"></span>In danger</div>
-        <div class="legend-sep"></div>
-        <div><span class="ln ln-solid"></span>Official boundary</div>
-        <div><span class="ln ln-dash"></span>OSM boundary</div>
-        <div><span class="ln ln-dot"></span>Approx. extent</div>
-      </div>
-      <div id="loading" class="loading"><div class="spinner"></div>Loading sites…</div>
-    </main>
-  </div>
-
-  <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="vendor/markercluster/leaflet.markercluster.js"></script>
-  <script src="app.js"></script>
+      </a>
+    </div>
+  </main>
+  <footer><a href="https://github.com/richardszhu/interactive-maps">Source on GitHub</a></footer>
 </body>
 </html>

@@ -42,5 +42,5 @@ createServer(async (req, res) => {
     res.end(String(code));
   }
 }).listen(PORT, () => {
-  console.log(`UNESCO World Heritage map → http://localhost:${PORT}`);
+  console.log(`Interactive maps → http://localhost:${PORT}`);
 });

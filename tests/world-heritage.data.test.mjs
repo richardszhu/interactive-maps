@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const { meta, sites } = JSON.parse(readFileSync(new URL('../public/data/sites.json', import.meta.url)));
-const boundaries = JSON.parse(readFileSync(new URL('../public/data/boundaries.json', import.meta.url)));
+const { meta, sites } = JSON.parse(readFileSync(new URL('../public/world-heritage/data/sites.json', import.meta.url)));
+const boundaries = JSON.parse(readFileSync(new URL('../public/world-heritage/data/boundaries.json', import.meta.url)));
 const byId = new Map(sites.map((s) => [s.id, s]));
 
 test('contains the whole World Heritage List', () => {
