@@ -4,6 +4,8 @@ An interactive map of **every UNESCO World Heritage property** (1,273 sites as o
 with area boundaries for landscapes, cultural / natural / mixed colour-coding, filters, search and
 links to each site's official UNESCO page.
 
+**Live site: https://richardszhu.github.io/unesco-map/**
+
 ![categories](https://img.shields.io/badge/cultural-991-c2562b) ![](https://img.shields.io/badge/natural-240-2e8b57) ![](https://img.shields.io/badge/mixed-42-7b55b5)
 
 ![Every World Heritage site on one map, clustered and colour-coded by category](docs/screenshots/overview.jpg)
@@ -57,6 +59,11 @@ disk won't work because browsers block `fetch` on `file://`.)
 Boundaries are simplified (detail scales with the size of the site), and polygons that cross the
 180° meridian are unwrapped so they draw correctly. The match logs (`scripts/wdpa-match.log`,
 `scripts/osm-match.log`) record every accepted and rejected match.
+
+## Deploy
+
+Every push to `main` runs the tests and publishes `public/` to GitHub Pages
+(`.github/workflows/pages.yml`).
 
 ## Tests
 
