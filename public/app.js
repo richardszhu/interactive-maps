@@ -104,6 +104,7 @@
   const boundaryLayer = L.layerGroup().addTo(map);
   const approxLayer = L.layerGroup().addTo(map);
   const componentLayer = L.layerGroup().addTo(map);
+  const tinyLayer = L.layerGroup().addTo(map); // halos for selected-site parts too small to see
   const selectedLayer = L.layerGroup().addTo(map); // selected marker lives outside the cluster
   const cluster = L.markerClusterGroup({
     showCoverageOnHover: false,
@@ -266,6 +267,7 @@
     // re-highlight current selection now that its shape exists
     if (state.selectedId) {
       highlightShape(state.selectedId, true);
+      updateTinyHalos();
       const sel = state.byId.get(state.selectedId);
       if (sel.boundary) flyToSite(sel); // refit now that the real boundary is known
     }
@@ -471,6 +473,8 @@
         .addTo(componentLayer);
     }
 
+    updateTinyHalos();
+
     renderDetail(s);
     document.querySelectorAll('#results li.active').forEach((n) => n.classList.remove('active'));
     el.results.querySelector(`li[data-id="${id}"]`)?.classList.add('active');
@@ -510,6 +514,37 @@
     }
   }
 
+  /**
+   * Parts of the selected site's boundary that render smaller than a few pixels at the current
+   * zoom (e.g. two small theatres 1,300 km apart) get a fixed-size halo so they stay visible.
+   */
+  const TINY_PX = 10;
+  function updateTinyHalos() {
+    tinyLayer.clearLayers();
+    const s = state.byId.get(state.selectedId);
+    const shape = s && state.shapes.get(s.id);
+    if (!shape || s._approx || !shape.eachLayer) return;
+    const c = COLORS[s.category];
+    shape.eachLayer((poly) => {
+      const latlngs = poly.getLatLngs?.();
+      if (!latlngs) return;
+      // a MultiPolygon layer holds several parts: [[ring, ...holes], ...]; a Polygon holds [ring, ...holes]
+      const parts = Array.isArray(latlngs[0]?.[0]) ? latlngs : [latlngs];
+      for (const part of parts) {
+        const b = L.latLngBounds(part.flat(Infinity));
+        if (!b.isValid()) continue;
+        const ne = map.latLngToLayerPoint(b.getNorthEast());
+        const sw = map.latLngToLayerPoint(b.getSouthWest());
+        if (Math.max(Math.abs(ne.x - sw.x), Math.abs(ne.y - sw.y)) >= TINY_PX) continue;
+        L.circleMarker(b.getCenter(), {
+          radius: 11, color: c, weight: 2.5, opacity: 0.95, fillColor: c, fillOpacity: 0.35,
+          interactive: false, pane: 'shapes',
+        }).addTo(tinyLayer);
+      }
+    });
+  }
+  map.on('zoomend', updateTinyHalos);
+
   function clearSelection({ updateHash = true } = {}) {
     const id = state.selectedId;
     if (id) {
@@ -518,6 +553,7 @@
     }
     state.selectedId = null;
     componentLayer.clearLayers();
+    tinyLayer.clearLayers();
     el.detailView.hidden = true;
     el.listView.hidden = false;
     document.querySelectorAll('#results li.active').forEach((n) => n.classList.remove('active'));
