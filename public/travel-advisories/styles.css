@@ -28,6 +28,37 @@
 .d-advisory p { margin: 6px 0; }
 .d-advisory ul { margin: 4px 0; padding-left: 20px; }
 .d-advisory li { margin: 2px 0; }
+/* the area picked on the map, under the country's own level */
+.d-area-sel {
+  display: flex; align-items: center; gap: 10px;
+  margin: -14px -16px 14px; padding: 8px 16px;
+  background: color-mix(in srgb, var(--c) 18%, var(--panel)); border-left: 5px solid var(--c);
+}
+.d-area-sel b { font-size: 22px; line-height: 1; font-weight: 800; color: var(--c); }
+.d-area-sel span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.d-area-sel strong { display: block; font-size: 14px; color: var(--ink); }
+.d-area-sel em { display: block; font-size: 12px; font-style: normal; color: var(--text-2); }
+
+/* the advisory's areas with their own level */
+.d-areas { margin: 14px 0 16px; }
+.d-areas h3 { font-size: 13px; margin: 0 0 6px; }
+.d-area-group { padding: 6px 0 4px; border-top: 1px solid var(--line); }
+.d-area-head { font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+.d-area-head b { display: inline-block; min-width: 18px; text-align: center; margin-right: 6px; border-radius: 3px; color: #fff; background: var(--c); }
+.d-area-group ul { list-style: none; margin: 0; padding: 0; }
+.d-area-group li { font-size: 12.5px; line-height: 1.45; color: var(--text-2); padding: 3px 0 3px 9px; border-left: 3px solid var(--c); margin: 3px 0; }
+.d-area-group li strong { color: var(--ink); font-weight: 600; }
+.d-area-group li.linked { cursor: pointer; }
+.d-area-group li.linked strong, .d-area-group li.linked:not(:has(strong)) { text-decoration: underline dotted; text-underline-offset: 2px; }
+.d-area-group li.linked:hover { background: var(--soft); }
+.d-area-group li.active { background: color-mix(in srgb, var(--c) 16%, var(--panel)); }
+.area-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.area-chip { font: inherit; font-size: 11.5px; padding: 1px 7px; border-radius: 10px; cursor: pointer; border: 1px solid var(--c); background: var(--panel); color: var(--ink); }
+.area-chip.partial { border-style: dashed; }
+.area-chip:hover { background: var(--soft); }
+.area-chip.active { background: var(--c); color: #fff; }
+.d-area-group.l2 .area-chip.active, .d-area-group.l2 .d-area-head b { color: #1d2433; }
+.d-area-src { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .risk-tag { background: var(--soft); color: var(--ink); font-weight: 500; }
 
 .credits .disclaimer { margin-top: 3px; font-style: italic; }

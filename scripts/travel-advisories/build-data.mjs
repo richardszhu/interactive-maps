@@ -7,23 +7,38 @@
 // Sources (public, no key needed):
 //   1. U.S. Department of State – Travel Advisories RSS feed (travel.state.gov)
 //   2. Natural Earth 1:50m Admin 0 countries (public domain), pinned to a release
+//   3. Natural Earth 1:10m Admin 1 states and provinces, for the areas drawn on the map (areas.mjs)
+//   4. area-pages.json: the "Risks in specific areas" of each full advisory page, saved by
+//      fetch-area-pages.mjs from the Wayback Machine (travel.state.gov doesn't serve the pages to scripts)
 //
 // Advisories are matched to polygons by the ISO 3166 alpha-3 code in each advisory's URL. Places with
 // their own advisory that Natural Earth folds into another country (French Guiana, Gaza, Bonaire, …)
 // are cut out of the parent country by bounding box.
 //
+// Areas with a level of their own ("Do not travel to Sinaloa", "Reconsider travel to the Luanda metro
+// area") come from the full advisory page when area-pages.json has a copy issued on the advisory's
+// current date, otherwise from the statements in the feed's summary. The states / provinces they cover
+// (areas.mjs) are drawn on top of the country in their own level's colour.
+//
 // Usage: npm run build-data:advisories
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AREAS } from './areas.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..');
+const AREA_PAGES = join(HERE, 'area-pages.json');
 const OUT = join(ROOT, 'public', 'travel-advisories', 'data');
 
 const FEED = 'https://travel.state.gov/_res/rss/TAsTWs.xml';
 const NATURAL_EARTH =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson';
+const NATURAL_EARTH_ADMIN1 =
+  'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson';
+/** Douglas–Peucker tolerance (degrees) for the 1:10m admin-1 polygons, to match the 1:50m countries. */
+const ADMIN1_TOLERANCE = 0.01;
 
 /** Advisory code → Natural Earth code, where they differ. */
 const ALIAS = { XKS: 'KOS' };
@@ -88,6 +103,84 @@ const tag = (xml, name) => {
   return m ? m[1].replace(/^<!\[CDATA\[|\]\]>$/g, '').trim() : '';
 };
 
+// ------------------------------------------------------------------ area levels
+const LEVEL_PHRASE = [
+  [4, 'do not travel'],
+  [4, 'not travel'], // "Americans should not travel to:"
+  [3, 'reconsider travel'],
+  [2, 'exercise increased caution'],
+  [1, 'exercise normal precautions?'],
+];
+// "Do Not Travel to: X", "Exercise increased caution in X", "Do not travel within 10 km of X", …
+const STATEMENT = new RegExp(
+  `^(?:(?:americans|u\\.s\\. citizens|travelers)\\s+should\\s+)?(${LEVEL_PHRASE.map(([, p]) => p).join('|')})(?:\\s+for any reason)?\\s*(?:(to|in|within|on|near|along)\\b\\s*:?|:)\\s*(.*)$`,
+  'i',
+);
+const levelOf = (phrase) => LEVEL_PHRASE.find(([, p]) => new RegExp(`^${p}$`, 'i').test(phrase))[0];
+
+/** The advisory HTML as a list of text blocks (paragraphs, list items, headings), each flagged if it is a list item. */
+function blocks(html) {
+  const out = [];
+  let cur = '';
+  let li = 0;
+  const flush = () => {
+    const t = text(cur);
+    if (t) out.push({ text: t, li: li > 0 });
+    cur = '';
+  };
+  for (const [, tagName, close, chunk] of html.matchAll(/<(\/?)(?:(li|p|ul|ol|h\d|br|div)\b)[^>]*>|([^<]+|<[^>]*>)/gi).map((m) => [m[0], m[2]?.toLowerCase(), m[1], m[3]])) {
+    if (chunk !== undefined) {
+      cur += chunk;
+      continue;
+    }
+    flush();
+    if (tagName === 'li') li += close ? -1 : 1;
+  }
+  flush();
+  return out;
+}
+
+/**
+ * Statements that give part of a country a different level from the country as a whole, e.g.
+ * "Do Not Travel to the Southwest, Northwest, and Far North Regions …" or a "Reconsider Travel to:"
+ * heading followed by a list of areas. Returns [{ level, text }], text being the area and the reason.
+ */
+function parseAreaLevels(html, name, countryLevel) {
+  const out = [];
+  const bs = blocks(html);
+  const country = name.toLowerCase().replace(/^the /, '');
+  for (let i = 0; i < bs.length; i++) {
+    // a statement can open the block or any sentence in it
+    for (const sentence of bs[i].text.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+      const m = STATEMENT.exec(sentence.trim());
+      if (!m) continue;
+      const level = levelOf(m[1]);
+      const connector = m[2]?.toLowerCase();
+      let rest = m[3].trim().replace(/\s*\.$/, '');
+      if (/^(within|on|near|along)$/.test(connector)) rest = `${connector} ${rest}`;
+      if (!rest || /:$/.test(rest) || /^(these|the following) areas\b/i.test(rest)) {
+        // a heading: the areas are the list items that follow it
+        const reason = /\b(due to .*?)\s*:?$/i.exec(rest)?.[1];
+        // usually a list; some advisories use one paragraph per area instead
+        const asList = bs[i + 1]?.li;
+        for (let j = i + 1; j < bs.length && (asList ? bs[j].li : /\bdue to\b/i.test(bs[j].text) && bs[j].text.length < 400); j++, i++) {
+          let t = bs[j].text.replace(/\s*\.$/, '');
+          if (STATEMENT.test(t)) break;
+          if (reason && !/\bdue to\b/i.test(t)) t += ` ${reason}`;
+          if (level !== countryLevel) out.push({ level, text: cap(t) });
+        }
+        break;
+      }
+      const target = rest.toLowerCase().replace(/^(the|all of|any part of)\s+/, '');
+      if (level === countryLevel || target.startsWith(country)) continue;
+      out.push({ level, text: cap(rest) });
+    }
+  }
+  // the same statement can appear twice (summary and details)
+  return out.filter((x, i) => out.findIndex((y) => y.text === x.text) === i);
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 // ------------------------------------------------------------------ advisories
 function parseFeed(xml) {
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
@@ -119,6 +212,7 @@ function parseFeed(xml) {
       url,
       risks,
       summary: lead,
+      areaLevels: parseAreaLevels(html, name, level),
       html: html.replace(/\s+/g, ' ').trim(),
     });
   }
@@ -138,13 +232,145 @@ function bboxOf(polys) {
   return b;
 }
 const inside = (bb, box) => bb[0] >= box[0] && bb[1] >= box[1] && bb[2] <= box[2] && bb[3] <= box[3];
+function sqSegDist(p, a, b) {
+  let [x, y] = a;
+  let dx = b[0] - x;
+  let dy = b[1] - y;
+  if (dx || dy) {
+    const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
+    if (t > 1) [x, y] = b;
+    else if (t > 0) [x, y] = [x + dx * t, y + dy * t];
+  }
+  dx = p[0] - x;
+  dy = p[1] - y;
+  return dx * dx + dy * dy;
+}
+function douglasPeucker(points, sqTol) {
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [first, last] = stack.pop();
+    let maxD = 0;
+    let idx = -1;
+    for (let i = first + 1; i < last; i++) {
+      const d = sqSegDist(points[i], points[first], points[last]);
+      if (d > maxD) [maxD, idx] = [d, i];
+    }
+    if (maxD > sqTol && idx > 0) {
+      keep[idx] = 1;
+      stack.push([first, idx], [idx, last]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+/** Simplify polygons, dropping holes and islands that collapse. */
+const simplifyPolys = (polys, tol) =>
+  polys
+    .map((p) => p.map((ring) => douglasPeucker(ring, tol * tol)).filter((ring) => ring.length >= 4))
+    .filter((p) => p.length);
 const roundPolys = (polys) =>
   polys.map((p) => p.map((ring) => ring.map(([x, y]) => [round(x), round(y)]).filter((c, i, a) => !i || c[0] !== a[i - 1][0] || c[1] !== a[i - 1][1])));
+
+const fold = (str) => [...str].map((c) => c.normalize('NFD')[0].toLowerCase()).join('');
+
+/** Finds the drawn areas a statement names: [area name, …], longest names first so "Valle del Cauca" isn't also "Cauca". */
+function linkAreas(statement, areas) {
+  let hay = fold(`${statement.name || ''} ${statement.text}`);
+  const found = [];
+  // several areas can share a term ("Sulu Archipelago" is Sulu and Tawi-Tawi)
+  const terms = new Map();
+  for (const x of areas) for (const t of x.match) terms.set(fold(t), [...(terms.get(fold(t)) || []), x.name]);
+  for (const [term, names] of [...terms].sort((p, q) => q[0].length - p[0].length)) {
+    const re = new RegExp(`(^|[^a-z])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`);
+    const m = re.exec(hay);
+    if (!m) continue;
+    for (const n of names) if (!found.some(([x]) => x === n)) found.push([n, m.index]);
+    hay = hay.slice(0, m.index) + ' '.repeat(m[0].length) + hay.slice(m.index + m[0].length);
+  }
+  // in the order the statement names them
+  return found.sort((p, q) => p[1] - q[1]).map(([n]) => n);
+}
+
+/**
+ * The areas.mjs units of an advisory: sets `a.areas` ([{ name, level, … }]) and returns their features,
+ * drawn on top of the country.
+ */
+function areaFeatures(a, cfg, admin1) {
+  const country = cfg.country || a.id;
+  const units = admin1.filter((f) => f.properties.adm0_a3 === country);
+  const find = (ref) => {
+    const hits = units.filter((f) => {
+      const { name, iso_3166_2: iso } = f.properties;
+      return ref === name || ref === iso || ref === `${iso} ${name}`;
+    });
+    if (hits.length !== 1) throw new Error(`${a.name}: areas.mjs unit "${ref}" matches ${hits.length} Natural Earth units${hits.length ? ': use "ISO-CODE Name"' : ''}`);
+    return hits[0];
+  };
+  if (a.updated && a.updated > cfg.asOf) {
+    console.warn(`    ⚠ ${a.name}: advisory updated ${a.updated}, areas.mjs is as of ${cfg.asOf}: check its areas, then bump asOf`);
+  }
+
+  const byName = new Map();
+  const features = [];
+  for (const entry of cfg.areas) {
+    for (const unit of entry.units) {
+      const [ref, display] = Array.isArray(unit) ? unit : [unit];
+      const f = find(ref);
+      const name = display || f.properties.name;
+      const polys = roundPolys(simplifyPolys(polysOf(f.geometry), ADMIN1_TOLERANCE));
+      // units drawn under one name (Transnistria's five districts) are one area
+      let area = byName.get(name);
+      if (area && area.level !== entry.level) throw new Error(`${a.name}: "${name}" has two levels in areas.mjs`);
+      if (!area) {
+        area = { name, level: entry.level, levelText: LEVELS[entry.level], note: entry.note, partial: entry.partial || undefined, bbox: bboxOf(polys) };
+        // what to look for in the advisory's statements to link them to this area
+        area.match = [...new Set([name, f.properties.name, ...(entry.match || []), ...(/^[A-Z]/.test(entry.note || '') ? [entry.note.split(/,| \(| except/)[0]] : [])])];
+        byName.set(name, area);
+      } else {
+        const b = bboxOf(polys);
+        area.bbox = [Math.min(area.bbox[0], b[0]), Math.min(area.bbox[1], b[1]), Math.max(area.bbox[2], b[2]), Math.max(area.bbox[3], b[3])];
+      }
+      features.push({ type: 'Feature', properties: { id: a.id, area: name }, geometry: toGeom(polys) });
+    }
+  }
+  a.areas = [...byName.values()]
+    .map((x) => ({ ...x, bbox: x.bbox.map(round) }))
+    .sort((x, y) => y.level - x.level || x.name.localeCompare(y.name));
+  a.areasAsOf = cfg.asOf;
+  return features;
+}
+
+/** Links each of the advisory's statements to the drawn areas it names; warns about areas none names. */
+function linkStatements(a) {
+  if (!a.areas?.length) return;
+  const linked = new Set();
+  for (const st of a.areaLevels) {
+    st.areas = linkAreas(st, a.areas.filter((x) => x.level === st.level));
+    if (!st.areas.length) delete st.areas;
+    else st.areas.forEach((n) => linked.add(n));
+  }
+  const loose = a.areas.filter((x) => !linked.has(x.name)).map((x) => x.name);
+  if (loose.length) console.warn(`    · ${a.name}: no statement names ${loose.join(', ')} (give it a \`match\` in areas.mjs)`);
+  for (const x of a.areas) delete x.match;
+}
 
 async function main() {
   console.log('1/3 Fetching Travel Advisories from travel.state.gov…');
   const advisories = parseFeed(await (await get(FEED)).text());
   console.log(`    ${advisories.length} advisories`);
+  // area levels from the full advisory page, where the saved copy is of the current advisory
+  const pages = await readFile(AREA_PAGES, 'utf8').then((t) => JSON.parse(t).pages, () => ({}));
+  let fromPages = 0;
+  for (const a of advisories) {
+    const page = pages[a.id];
+    if (page && page.issued === a.updated && page.areas.length) {
+      a.areaLevels = page.areas.map(({ level, name, summary }) => ({ level, name, text: summary }));
+      a.areaSource = { page: page.url };
+      fromPages++;
+    }
+  }
+  console.log(`    area levels: ${fromPages} from full advisory pages, ${advisories.filter((a) => !a.areaSource && a.areaLevels.length).length} from the feed`);
 
   console.log('2/3 Fetching Natural Earth country polygons…');
   const ne = await (await get(NATURAL_EARTH)).json();
@@ -152,6 +378,13 @@ async function main() {
   for (const f of ne.features) {
     const p = f.properties;
     for (const k of ['ADM0_A3', 'ISO_A3', 'ISO_A3_EH']) if (p[k] && p[k] !== '-99' && !neByCode.has(p[k])) neByCode.set(p[k], f);
+  }
+
+  let admin1 = [];
+  if (Object.keys(AREAS).length) {
+    console.log('    + Natural Earth state / province polygons for area-specific levels…');
+    const want = new Set(Object.entries(AREAS).map(([id, c]) => c.country || id));
+    admin1 = (await (await get(NATURAL_EARTH_ADMIN1)).json()).features.filter((f) => want.has(f.properties.adm0_a3));
   }
 
   console.log('3/3 Matching advisories to countries…');
@@ -163,6 +396,7 @@ async function main() {
     carvedOut.get(parent).push(box);
   }
   const unmatched = [];
+  const areaShapes = [];
   for (const a of advisories) {
     const neCodes = BY_TITLE[a.name] || (a.code && CARVE[a.code] ? [] : [ALIAS[a.code] || a.code]);
     let polys = [];
@@ -195,7 +429,11 @@ async function main() {
     // too small to click at world zoom: also drawn as a dot
     a.small = Math.max(bb[2] - bb[0], bb[3] - bb[1]) < 1.2;
     features.push({ type: 'Feature', properties: { id: a.id }, geometry: toGeom(roundPolys(polys)) });
+    if (AREAS[a.id]) areaShapes.push(...areaFeatures(a, AREAS[a.id], admin1));
+    linkStatements(a);
   }
+  const stale = Object.keys(AREAS).filter((id) => !advisories.some((a) => a.id === id));
+  if (stale.length) throw new Error(`areas.mjs lists advisories the feed doesn't have: ${stale.join(', ')}`);
   if (unmatched.length) throw new Error(`no polygon for: ${unmatched.join(', ')}`);
 
   const ids = new Set(advisories.map((a) => a.id));
@@ -208,6 +446,9 @@ async function main() {
       : { id: null, name: p.NAME, home: HOME.has(p.ADM0_A3) || undefined };
     features.push({ type: 'Feature', properties: props, geometry: toGeom(roundPolys(polysOf(f.geometry))) });
   }
+
+  // areas go on top of the countries
+  features.push(...areaShapes);
 
   advisories.sort((a, b) => a.name.localeCompare(b.name));
   const counts = { advisories: advisories.length };
