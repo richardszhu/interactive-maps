@@ -11,16 +11,18 @@ const EDGE = { light: { border: '#fff', outline: '#1d2433', none: css.getPropert
 const edge = () => EDGE[isDark() ? 'dark' : 'light'];
 const TITLE = document.title;
 const ALL_LEVELS = () => new Set(['1', '2', '3', '4']);
+const LEVEL_TEXT = { 1: 'Exercise Normal Precautions', 2: 'Exercise Increased Caution', 3: 'Reconsider Travel', 4: 'Do Not Travel' };
 
 // ------------------------------------------------------------------ state
 const state = {
   advisories: [],
   byId: new Map(),
-  layers: new Map(), // id -> [L.GeoJSON, …] (a few advisories cover several Natural Earth units)
+  layers: new Map(), // id -> [L.GeoJSON, …] (a few advisories cover several Natural Earth units; some are drawn by state)
   dots: new Map(), // id -> L.Marker, for places too small to click at world zoom
   filtered: [],
   visibleIds: new Set(),
   selectedId: null,
+  selectedArea: null, // name of the area (state, province, …) picked on the map or in the detail panel
   filters: { q: '', levels: ALL_LEVELS(), risk: '', region: '', updated: '', inView: false },
   sort: 'level-desc',
 };
@@ -49,21 +51,33 @@ map.on('zoomend', () => {
   map.getPane('markerPane').style.display = show ? '' : 'none';
 });
 
-function shapeStyle(a, { hover = false } = {}) {
+/**
+ * `area` is set for a state / province drawn on top of its country with a level of its own. An area
+ * the level covers only part of is drawn fainter, with a dashed outline in its level's colour.
+ */
+function shapeStyle(a, { hover = false } = {}, area = null) {
   const { border, outline, none } = edge();
   if (!a) return { color: border, weight: 0.6, fillColor: none, fillOpacity: 0.45, opacity: 1 };
   const selected = a.id === state.selectedId;
-  const visible = state.visibleIds.has(a.id);
+  const areaSelected = selected && area && area.name === state.selectedArea;
+  const visible = state.visibleIds.has(a.id) && (!area || state.filters.levels.has(String(area.level)));
+  // a selected country keeps thin borders between its areas; only the picked area gets the thick one
+  const weight = areaSelected ? 2.5 : hover ? 1.8 : selected ? (area ? 1 : 2.5) : area?.partial ? 1.2 : 0.6;
+  const opacity = visible || selected ? (areaSelected ? 0.9 : selected ? 0.85 : hover ? 0.8 : 0.62) : 0.1;
   return {
-    color: selected || hover ? outline : border,
-    weight: selected ? 2.5 : hover ? 1.8 : 0.6,
+    color: selected || hover ? outline : area?.partial ? COLORS[area.level] : border,
+    weight,
     opacity: 1,
-    fillColor: COLORS[a.level],
-    fillOpacity: visible || selected ? (selected ? 0.85 : hover ? 0.8 : 0.62) : 0.1,
+    dashArray: area?.partial ? '5 4' : null,
+    fillColor: COLORS[area ? area.level : a.level],
+    fillOpacity: area?.partial ? opacity * 0.55 : opacity,
   };
 }
 
-function tooltipHtml(a, name) {
+function tooltipHtml(a, name, area = null) {
+  if (area) {
+    return `<span style="--c:${COLORS[area.level]}"><b>${area.level}</b></span>${area.partial ? 'Parts of ' : ''}${esc(area.name)}, ${esc(a.name)}<small>Level ${area.level}: ${esc(area.levelText)}${area.note ? ` · ${esc(area.note)}` : ''}<br>${esc(a.name)} overall: Level ${a.level}</small>`;
+  }
   if (!a) return `${esc(name)}<small>${name === 'United States of America' || /^(Puerto Rico|Guam|U\.S\.|American Samoa|N\. Mariana)/.test(name) ? 'United States' : 'No State Department advisory'}</small>`;
   return `<span style="--c:${COLORS[a.level]}"><b>${a.level}</b></span>${esc(a.name)}<small>Level ${a.level}: ${esc(a.levelText)}</small>`;
 }
@@ -79,7 +93,12 @@ function dotIcon(a, selected = false) {
 
 function setStyle(id, opts) {
   const a = state.byId.get(id);
-  for (const layer of state.layers.get(id) || []) layer.setStyle(shapeStyle(a, opts));
+  for (const layer of state.layers.get(id) || []) layer.setStyle(shapeStyle(a, opts, layer.area));
+}
+
+/** Keep the picked state's thick outline on top of its neighbours. */
+function raiseSelectedArea() {
+  for (const layer of state.layers.get(state.selectedId) || []) if (layer.area && layer.area.name === state.selectedArea) layer.bringToFront();
 }
 
 // ------------------------------------------------------------------ data
@@ -98,22 +117,44 @@ function init(advisories, shapes, meta) {
   state.advisories = advisories;
   for (const a of advisories) {
     a._sortName = norm(a.name).trim();
-    a._search = norm(`${a.name} ${a.region} level ${a.level} ${a.levelText} ${a.risks.join(' ')}`);
+    a._search = norm(`${a.name} ${a.region} level ${a.level} ${a.levelText} ${a.risks.join(' ')} ${(a.areas || []).map((x) => x.name).join(' ')} ${a.areaLevels.map((x) => x.name || '').join(' ')}`);
+    // every level some part of the country has, besides its own
+    a._areaLevels = [...new Set([...a.areaLevels, ...(a.areas || [])].map((x) => x.level))].filter((l) => l !== a.level).sort();
     a._updated = a.updated ? Date.parse(a.updated) : 0;
     state.byId.set(a.id, a);
   }
 
   for (const f of shapes.features) {
     const a = f.properties.id ? state.byId.get(f.properties.id) : null;
-    const layer = L.geoJSON(f, { renderer: shapeRenderer, style: () => shapeStyle(a) });
-    layer.bindTooltip(tooltipHtml(a, f.properties.name), { className: 'site-tip', sticky: true });
-    if (a) {
+    const area = a && f.properties.area ? a.areas.find((x) => x.name === f.properties.area) : null;
+    const layer = L.geoJSON(f, { renderer: shapeRenderer, style: () => shapeStyle(a, {}, area) });
+    layer.area = area;
+    layer.bindTooltip(tooltipHtml(a, f.properties.name, area), { className: 'site-tip', sticky: true });
+    if (a && area) {
+      // a state: highlight and pick just this state
+      layer.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        select(a.id, { area: area.name });
+      });
+      layer.on('mouseover', () => {
+        if (a.id === state.selectedId && area.name === state.selectedArea) return;
+        layer.setStyle(shapeStyle(a, { hover: true }, area));
+        layer.bringToFront();
+      });
+      layer.on('mouseout', () => {
+        if (a.id === state.selectedId && area.name === state.selectedArea) return;
+        layer.setStyle(shapeStyle(a, {}, area));
+        raiseSelectedArea();
+      });
+    } else if (a) {
       layer.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         select(a.id);
       });
       layer.on('mouseover', () => a.id !== state.selectedId && setStyle(a.id, { hover: true }));
       layer.on('mouseout', () => a.id !== state.selectedId && setStyle(a.id));
+    }
+    if (a) {
       if (!state.layers.has(a.id)) state.layers.set(a.id, []);
       state.layers.get(a.id).push(layer);
     }
@@ -145,7 +186,8 @@ function init(advisories, shapes, meta) {
 
 // ------------------------------------------------------------------ filtering
 function matches(a, f) {
-  if (!f.levels.has(String(a.level))) return false;
+  // a country also matches a level that only some of its states have
+  if (!f.levels.has(String(a.level)) && !a._areaLevels.some((l) => f.levels.has(String(l)))) return false;
   if (f.risk && !a.risks.includes(f.risk)) return false;
   if (f.region && a.region !== f.region) return false;
   if (f.updated && Date.now() - a._updated > Number(f.updated) * 864e5) return false;
@@ -193,7 +235,7 @@ const list = new ResultList({
   countEl: $('#result-count'),
   noun: ['advisory', 'advisories'],
   row(a, q) {
-    const meta = [a.region, a.risks.length ? a.risks.join(', ') : null, state.sort === 'updated' ? fmtDate(a.updated) : null]
+    const meta = [a.region, areaRange(a), a.risks.length ? a.risks.join(', ') : null, state.sort === 'updated' ? fmtDate(a.updated) : null]
       .filter(Boolean)
       .join(' · ');
     return {
@@ -217,18 +259,20 @@ function renderList() {
 }
 
 // ------------------------------------------------------------------ selection / detail
-function select(id, { fly = true, updateHash = true } = {}) {
+function select(id, { fly = true, updateHash = true, area = null } = {}) {
   const a = state.byId.get(id);
   if (!a) return;
   const prev = state.selectedId;
   state.selectedId = id;
+  state.selectedArea = a.areas?.some((x) => x.name === area) ? area : null;
   if (prev && prev !== id) restyle(prev);
   restyle(id);
   for (const layer of state.layers.get(id) || []) layer.bringToFront();
+  raiseSelectedArea();
 
   renderDetail(a);
   list.setActive(id);
-  if (fly) flyTo(a);
+  if (fly) flyTo(a, selectedArea(a));
   if (updateHash) router.push(id);
   document.title = `${a.name}: Level ${a.level} – Travel Advisory Map`;
 }
@@ -246,7 +290,7 @@ function restyle(id) {
 
 function clearSelection({ updateHash = true } = {}) {
   const id = state.selectedId;
-  state.selectedId = null;
+  state.selectedId = state.selectedArea = null;
   if (id) restyle(id);
   sidebar.showDetail(false);
   list.setActive(null);
@@ -254,14 +298,56 @@ function clearSelection({ updateHash = true } = {}) {
   if (updateHash) router.clear();
 }
 
-function flyTo(a) {
-  const [w, s, e, n] = a.bbox;
+function flyTo(a, area = null) {
+  const [w, s, e, n] = (area || a).bbox;
   // countries spanning the antimeridian (Russia, Fiji, …) would zoom out to the whole world
   if (e - w > 300) map.flyTo([a.lat, a.lon], 3, { duration: 0.9 });
-  else map.flyToBounds([[s, w], [n, e]], { padding: [30, 30], maxZoom: a.small ? 9 : 6, duration: 0.9 });
+  else map.flyToBounds([[s, w], [n, e]], { padding: [30, 30], maxZoom: a.small ? 9 : area ? 7 : 6, duration: 0.9 });
+}
+
+const selectedArea = (a) => a.areas?.find((x) => x.name === state.selectedArea) || null;
+
+/** "some areas Level 3, 4" for a country with parts at another level. */
+function areaRange(a) {
+  return a._areaLevels.length ? `some areas Level ${a._areaLevels.join(', ')}` : null;
+}
+
+/** The advisory's areas with their own level, grouped by level; areas drawn on the map are clickable. */
+function areasHtml(a) {
+  if (!a.areaLevels.length && !a.areas?.length) return '';
+  const drawn = new Set(a.areaLevels.flatMap((x) => x.areas || []));
+  const chip = (name) => {
+    const area = a.areas.find((x) => x.name === name);
+    return `<button type="button" class="area-chip${name === state.selectedArea ? ' active' : ''}${area.partial ? ' partial' : ''}" data-area="${esc(name)}" title="${area.partial ? 'Parts of ' : ''}${esc(name)}${area.note ? `: ${esc(area.note)}` : ''}">${esc(name)}</button>`;
+  };
+  const groups = [4, 3, 2, 1]
+    .map((l) => [l, a.areaLevels.filter((x) => x.level === l), (a.areas || []).filter((x) => x.level === l && !drawn.has(x.name))])
+    .filter(([, statements, extra]) => statements.length || extra.length);
+  const fromPage = a.areaSource?.page;
+  return `
+    <div class="d-areas">
+      <h3>Areas with their own level</h3>
+      ${groups.map(([l, statements, extra]) => `
+        <div class="d-area-group l${l}" style="--c:${COLORS[l]}">
+          <div class="d-area-head"><b>${l}</b>${esc(LEVEL_TEXT[l])}</div>
+          <ul>
+            ${statements.map((x) => {
+              const one = x.areas?.length === 1 ? x.areas[0] : null;
+              const body = x.name ? `<strong>${esc(x.name)}</strong>${x.text ? ` ${esc(x.text)}` : ''}` : esc(x.text);
+              return `<li${one ? ` class="linked${one === state.selectedArea ? ' active' : ''}" data-area="${esc(one)}"` : ''}>${body}${x.areas?.length > 1 ? `<span class="area-chips">${x.areas.map(chip).join('')}</span>` : ''}</li>`;
+            }).join('')}
+            ${extra.length ? `<li><span class="area-chips">${extra.map((x) => chip(x.name)).join('')}</span></li>` : ''}
+          </ul>
+        </div>`).join('')}
+      <div class="d-area-src">${fromPage
+        ? `From the <a href="${esc(fromPage)}" target="_blank" rel="noopener">full advisory</a> (archived copy).`
+        : 'From the advisory summary; the full advisory may give more detail.'}
+        ${a.areas?.length ? ' Areas drawn on the map are underlined: click one to see it; a dashed outline marks a level that covers only part of it.' : ''}</div>
+    </div>`;
 }
 
 function renderDetail(a) {
+  const area = selectedArea(a);
   const others = state.advisories
     .filter((o) => o.id !== a.id && o.region === a.region)
     .sort(SORTS['level-desc']);
@@ -271,6 +357,11 @@ function renderDetail(a) {
         <b>${a.level}</b>
         <div><span>Level ${a.level}</span><strong>${esc(a.levelText)}</strong></div>
       </div>
+      ${area ? `
+        <div class="d-area-sel" style="--c:${COLORS[area.level]}">
+          <b>${area.level}</b>
+          <div><span>${area.partial ? 'Parts of ' : ''}${esc(area.name)}</span><strong>Level ${area.level}: ${esc(area.levelText)}</strong>${area.note ? `<em>${esc(area.note)}</em>` : ''}</div>
+        </div>` : ''}
       <h2>${esc(a.name)}</h2>
       <div class="d-states">${esc(a.region || '')}${a.updated ? ` · advisory updated ${fmtDate(a.updated)}` : ''}</div>
       ${a.risks.length ? `<div class="d-tags">${a.risks.map((r) => `<span class="tag risk-tag">${esc(cap(r))}</span>`).join('')}</div>` : ''}
@@ -278,8 +369,9 @@ function renderDetail(a) {
         <a class="btn primary" href="${esc(a.url)}" target="_blank" rel="noopener">Full advisory on travel.state.gov ↗</a>
         <button class="btn" type="button" data-act="zoom">Zoom to country</button>
       </div>
+      ${areasHtml(a)}
       <div class="d-advisory">${sanitize(a.html)}</div>
-      <div class="d-note">Summary from the State Department's Travel Advisories feed. Read the full advisory for area-specific levels and the latest details.</div>
+      <div class="d-note">Summary from the State Department's Travel Advisories feed. Read the full advisory for the latest details.</div>
       ${others.length ? `
         <div class="d-nearby">
           <h3>Elsewhere in ${esc(a.region)}</h3>
@@ -291,6 +383,11 @@ function renderDetail(a) {
 
 el.detail.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="zoom"]')) flyTo(state.byId.get(state.selectedId));
+  const areaEl = e.target.closest('.d-areas [data-area]');
+  if (areaEl) {
+    const name = areaEl.dataset.area;
+    select(state.selectedId, { area: name === state.selectedArea ? null : name, updateHash: false });
+  }
   const near = e.target.closest('.d-nearby li[data-id]');
   if (near) select(near.dataset.id);
 });

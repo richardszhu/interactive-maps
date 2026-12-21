@@ -9,6 +9,7 @@
     "build-data": "npm run build-data:heritage && npm run build-data:advisories",
     "build-data:heritage": "node scripts/world-heritage/build-data.mjs",
     "build-data:advisories": "node scripts/travel-advisories/build-data.mjs",
+    "fetch-area-pages:advisories": "node scripts/travel-advisories/fetch-area-pages.mjs",
     "vendor": "node scripts/vendor.mjs",
     "test": "node --test tests/*.test.mjs"
   },

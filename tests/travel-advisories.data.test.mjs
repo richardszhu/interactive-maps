@@ -58,3 +58,36 @@ test('places with their own advisory are cut out of the parent country', () => {
   assert.ok(!ringsOf('FRA').some(inGuiana), 'France still includes French Guiana');
   assert.ok(ringsOf('XGZ').length && ringsOf('XWB').length, 'Gaza and the West Bank');
 });
+
+test('areas with their own level', () => {
+  const withAreas = advisories.filter((a) => a.areaLevels.length);
+  assert.ok(withAreas.length >= 40, `only ${withAreas.length} advisories with area levels`);
+  for (const a of advisories) {
+    assert.ok(Array.isArray(a.areaLevels), a.name);
+    for (const x of a.areaLevels) {
+      assert.ok([1, 2, 3, 4].includes(x.level), `${a.name}: level ${x.level}`);
+      assert.ok(x.name || x.text, `${a.name}: empty area statement`);
+      for (const n of x.areas || []) assert.ok(a.areas?.some((y) => y.name === n), `${a.name}: links to unknown area ${n}`);
+    }
+  }
+  // known statements from the feed
+  const has = (id, level, re) => byId.get(id).areaLevels.some((x) => x.level === level && re.test(`${x.name || ''} ${x.text}`));
+  assert.ok(has('COL', 4, /Arauca/), 'Colombia: Arauca is Do Not Travel');
+  assert.ok(has('NGA', 4, /Borno/), 'Nigeria: Borno is Do Not Travel');
+  assert.ok(has('THA', 2, /Yala/), 'Thailand: Yala is Exercise Increased Caution');
+});
+
+test('areas drawn on the map', () => {
+  const mex = byId.get('MEX');
+  assert.equal(mex.areas?.length, 32, 'Mexico: a level for each of its 32 states');
+  assert.equal(mex.areas.find((x) => x.name === 'Sinaloa')?.level, 4, 'Sinaloa is Do Not Travel');
+  assert.ok(mex.areas.some((x) => x.level !== mex.level), 'some states differ from the country level');
+  for (const a of advisories.filter((a) => a.areas)) {
+    const drawn = new Set(shapes.features.filter((f) => f.properties.id === a.id).map((f) => f.properties.area).filter(Boolean));
+    for (const x of a.areas) {
+      assert.ok([1, 2, 3, 4].includes(x.level) && x.levelText, `${a.name}: ${x.name}`);
+      assert.equal(x.bbox.length, 4);
+      assert.ok(drawn.has(x.name), `${a.name}: ${x.name} has no shape`);
+    }
+  }
+});
