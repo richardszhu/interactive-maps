@@ -20,6 +20,7 @@ const state = {
   sites: [],
   byId: new Map(),
   markers: new Map(), // id -> L.Marker
+  partMarkers: new Map(), // id -> L.Marker[] for serial-site parts far from the main pin
   shapes: new Map(), // id -> L.Layer (polygon or approx circle)
   filtered: [],
   selectedId: null,
@@ -72,6 +73,11 @@ const cluster = L.markerClusterGroup({
   chunkedLoading: true,
   iconCreateFunction: clusterIcon,
 }).addTo(map);
+// a cluster made of one site's parts selects that site (the default zoom still runs, then the fly-to wins)
+cluster.on('clusterclick', (e) => {
+  const sites = new Set(e.layer.getAllChildMarkers().map((m) => m.options.site));
+  if (sites.size === 1) selectSite([...sites][0].id);
+});
 
 L.control
   .layers(basemaps, {
@@ -82,10 +88,19 @@ L.control
   .addTo(map);
 
 function clusterIcon(c) {
-  const kids = c.getAllChildMarkers();
-  const n = kids.length;
+  // a serial site can have several pins (its far-off parts) in one cluster: count each site once
+  const sites = new Set(c.getAllChildMarkers().map((m) => m.options.site));
+  const n = sites.size;
+  if (n === 1) {
+    // several pins of one serial site: draw them as one pin (the site's own if it is among them), not a "1" bubble
+    const [site] = sites;
+    const hasMain = c.getAllChildMarkers().some((m) => !m.options.part);
+    const icon = hasMain ? pinIcon(site) : partIcon(site);
+    icon.options.html = icon.options.html.replace('<div ', `<div title="${esc(site.name)}" `);
+    return icon;
+  }
   const counts = { Cultural: 0, Natural: 0, Mixed: 0 };
-  for (const m of kids) counts[m.options.site.category]++;
+  for (const s of sites) counts[s.category]++;
   const a = (counts.Cultural / n) * 100;
   const b = a + (counts.Natural / n) * 100;
   const size = n < 10 ? 32 : n < 50 ? 38 : n < 200 ? 46 : 54;
@@ -95,6 +110,16 @@ function clusterIcon(c) {
     html: `<div class="wh-cluster" style="width:${size}px;height:${size}px;background:${bg}"><span style="width:${inner}px;height:${inner}px">${n}</span></div>`,
     className: '',
     iconSize: [size, size],
+  });
+}
+
+/** A secondary part of a serial site: a small hollow ring, so one site's parts don't read as many sites. */
+function partIcon(site) {
+  return L.divIcon({
+    html: `<div class="part-pin" style="--c:${COLORS[site.category]}"></div>`,
+    className: '',
+    iconSize: [13, 13],
+    iconAnchor: [6.5, 6.5],
   });
 }
 
@@ -188,6 +213,15 @@ function initSites(sites, meta) {
     m.bindTooltip(tooltipHtml(s), { className: 'site-tip', direction: 'top', offset: [0, -8] });
     m.on('click', () => selectSite(s.id));
     state.markers.set(s.id, m);
+    const parts = farParts(s).map(([lat, lon, name]) => {
+      const pm = L.marker([lat, lon], { icon: partIcon(s), site: s, part: true, riseOnHover: true, keyboard: false });
+      pm.bindTooltip(`${esc(s.name)}<small>${name ? `${esc(name)} · ` : ''}one of ${s.components.length} parts</small>`, {
+        className: 'site-tip', direction: 'top', offset: [0, -8],
+      });
+      pm.on('click', () => selectSite(s.id));
+      return pm;
+    });
+    if (parts.length) state.partMarkers.set(s.id, parts);
   }
 
   // approximate extents for properties without a boundary: a circle with the inscribed area
@@ -202,6 +236,25 @@ function initSites(sites, meta) {
 
   applyFilters();
 }
+
+/**
+ * Every part of a serial site gets a pin of its own (e.g. the Amazonia Theaters in Belém
+ * and Manaus), so each place with World Heritage shows on the map. Parts within
+ * SAME_PLACE_KM of a pin already placed for the site are the same spot and are skipped.
+ */
+const SAME_PLACE_KM = 1;
+function farParts(s) {
+  const far = [];
+  for (const c of s.components) {
+    const at = { lat: c[0], lon: c[1] };
+    const placed = [s, ...far.map(([lat, lon]) => ({ lat, lon }))];
+    if (placed.every((p) => distanceKm(p, at) > SAME_PLACE_KM)) far.push(c);
+  }
+  return far;
+}
+
+/** All of a site's pins: the main one plus any far-off parts. */
+const sitePins = (id) => [state.markers.get(id), ...(state.partMarkers.get(id) || [])];
 
 function initBoundaries(geojson) {
   for (const f of geojson.features) {
@@ -258,7 +311,7 @@ function applyFilters({ fit = false } = {}) {
 
   // markers
   cluster.clearLayers();
-  cluster.addLayers(visible.filter((s) => s.id !== state.selectedId).map((s) => state.markers.get(s.id)));
+  cluster.addLayers(visible.filter((s) => s.id !== state.selectedId).flatMap((s) => sitePins(s.id)));
 
   // shapes
   boundaryLayer.clearLayers();
@@ -320,7 +373,7 @@ const list = new ResultList({
   onHover(id, on) {
     if (id === state.selectedId) return;
     highlightShape(id, on, true);
-    state.markers.get(id)?._icon?.querySelector('.site-pin')?.classList.toggle('selected', on);
+    for (const m of sitePins(id)) m?._icon?.querySelector('.site-pin, .part-pin')?.classList.toggle('selected', on);
   },
 });
 
@@ -354,7 +407,7 @@ function selectSite(id, { fly = true, updateHash = true } = {}) {
 
   // make sure the selected site is visible even if filtered out
   const marker = state.markers.get(id);
-  if (cluster.hasLayer(marker)) cluster.removeLayer(marker);
+  cluster.removeLayers(sitePins(id)); // its parts are drawn as component pins while selected
   selectedLayer.clearLayers();
   selectedLayer.addLayer(marker);
   marker.setIcon(pinIcon(s, true));
@@ -393,7 +446,7 @@ function releaseMarker(id) {
   if (!m) return;
   selectedLayer.removeLayer(m);
   m.setIcon(pinIcon(site));
-  if (matches(site, state.filters)) cluster.addLayer(m);
+  if (matches(site, state.filters)) cluster.addLayers(sitePins(id));
 }
 
 function flyToSite(s) {
