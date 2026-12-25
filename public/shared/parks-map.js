@@ -7,7 +7,7 @@
  */
 import {
   $, esc, highlight, norm, createMap, inBounds, distanceKm, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute,
+  ResultList, initSidebar, hashRoute, savedFilters, restoreSelect,
 } from './map-kit.js';
 
 const IMAGE_URL = (file, w = 800) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${w}`;
@@ -57,23 +57,12 @@ export function parksMap(cfg) {
   };
 
   // ---------------------------------------------------------------- saved filters
-  // The filters and the sort order (not the search text) are remembered in localStorage. Categories
-  // are saved only where they differ from the default, so later changes to the defaults still arrive.
-  const STORE = 'parks-filters';
+  const store = savedFilters('parks-filters');
   function saveFilters() {
     const { cats, region, whs, biosphere, inView } = state.filters;
-    const changed = {};
+    const changed = {}; // categories that differ from the default
     for (const c of state.cats.values()) if (cats.has(c.id) !== !!c.on) changed[c.id] = cats.has(c.id);
-    try {
-      localStorage.setItem(STORE, JSON.stringify({ cats: changed, region, whs, biosphere, inView, sort: state.sort }));
-    } catch {} // storage is off: the filters just aren't remembered
-  }
-  function savedFilters() {
-    try {
-      return JSON.parse(localStorage.getItem(STORE)) || {};
-    } catch {
-      return {};
-    }
+    store.save({ cats: changed, region, whs, biosphere, inView, sort: state.sort });
   }
 
   const colorOf = (p) => state.cats.get(p.category)?.color ?? '#666';
@@ -175,7 +164,7 @@ export function parksMap(cfg) {
     const names = new Map();
     parks.forEach((p) => names.set(p.name, (names.get(p.name) || 0) + 1));
     parks.forEach((p) => (p._label = names.get(p.name) > 1 ? `${p.name} (${p.states[0]})` : p.name));
-    const saved = savedFilters();
+    const saved = store.read();
     state.filters.cats = new Set([...state.cats.values()].filter((c) => saved.cats?.[c.id] ?? c.on).map((c) => c.id));
     for (const p of parks) {
       p._sortName = norm(p.name).trim();
@@ -227,8 +216,10 @@ export function parksMap(cfg) {
     el.stats.textContent = cfg.stats(state);
 
     // the other saved filters; a value that no longer exists falls back to the default
-    if ([...el.region.options].some((o) => o.value === saved.region)) el.region.value = state.filters.region = saved.region;
-    if (Object.hasOwn(SORTS, saved.sort)) el.sort.value = state.sort = saved.sort;
+    el.region.value = '';
+    state.filters.region = restoreSelect(el.region, saved.region);
+    el.sort.value = state.sort;
+    state.sort = restoreSelect(el.sort, saved.sort);
     for (const key of ['whs', 'biosphere', 'inView']) el[key].checked = state.filters[key] = saved[key] === true;
     applyFilters();
     // don't open on an empty map when everything they show is elsewhere (only China, say)

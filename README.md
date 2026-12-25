@@ -13,6 +13,9 @@ Explorable maps built on open data, sharing one map toolkit.
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
 
+Each map remembers its filters and sort order (not the search) in the browser (`localStorage`); "Reset all
+filters" goes back to the default ones.
+
 ## Run it
 
 ```bash
@@ -167,8 +170,7 @@ national scenic areas (国家级风景名胜区, like Huangshan and the Li River
   their Chinese name.
 - **Quick jumps** to the U.S. & southern Canada, Alaska & Yukon, the Arctic, Hawaii, the Caribbean, American Samoa, China and Guam.
 - **Filters**: type, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
-  most / least visited, largest, oldest, newest or state. The filters and sort order (not the search) are
-  remembered in the browser (`localStorage`); "Reset all filters" goes back to the default ones.
+  most / least visited, largest, oldest, newest or state.
 - 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=banff` Banff).
 
 ### Data
