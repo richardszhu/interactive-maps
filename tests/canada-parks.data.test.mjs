@@ -1,0 +1,62 @@
+// Integrity checks for the Canada national parks data (run after `npm run build-data:canada`).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../public/canada-parks/data/${f}`, import.meta.url)));
+const { meta, parks } = read('parks.json');
+const boundaries = read('boundaries.json');
+const byId = new Map(parks.map((p) => [p.id, p]));
+
+test('contains every national park, reserve and marine conservation area', () => {
+  assert.ok(meta.counts.park >= 48, `only ${meta.counts.park} national parks and reserves`); // 48 with Pituamkek (2024)
+  assert.ok(meta.counts.marine >= 4);
+  assert.equal(meta.counts.urban, 1);
+  assert.equal(parks.length, meta.counts.total);
+  assert.equal(byId.size, parks.length, 'duplicate ids');
+});
+
+test('every park has the fields the app relies on', () => {
+  const cats = meta.categories.map((c) => c.id);
+  for (const p of parks) {
+    assert.match(p.id, /^[a-z0-9-]+$/, `bad id ${p.id}`);
+    assert.ok(cats.includes(p.category));
+    assert.ok(p.name && p.fullName && p.type);
+    assert.match(p.url, /^https:\/\/parks\.canada\.ca\//, `${p.id}: ${p.url}`);
+    assert.ok(p.states.length, `${p.id} has no province`);
+    assert.ok(p.lat > 41 && p.lat < 84 && p.lon > -142 && p.lon < -52, `${p.id} is outside Canada`);
+    assert.match(p.established, /^\d{4}(-\d{2}-\d{2})?$/);
+    assert.ok(p.areaKm2 > 0, `${p.id} has no area`);
+    assert.ok(p.desc.length > 60 && !/[{}[\]|]|<ref/.test(p.desc), `${p.id} description has markup: ${p.desc}`);
+  }
+});
+
+test('well-known parks are correct', () => {
+  const banff = byId.get('banff');
+  assert.equal(banff.established, '1885-11-25');
+  assert.deepEqual(banff.states, ['Alberta']);
+  assert.ok(banff.whs);
+  assert.ok(byId.get('wood-buffalo').areaKm2 > 40000, 'Wood Buffalo is the largest');
+  assert.ok(byId.get('waterton-lakes').whs && byId.get('waterton-lakes').biosphere);
+  for (const id of ['pukaskwa', 'bruce-peninsula', 'sable-island', 'mealy-mountains', 'pituamkek']) assert.ok(byId.get(id)?.boundary, `${id} has no boundary`);
+});
+
+test('every park has one boundary, near it', () => {
+  const seen = new Set();
+  for (const f of boundaries.features) {
+    const p = byId.get(f.properties.id);
+    assert.ok(p, `boundary for unknown park ${f.properties.id}`);
+    assert.ok(!seen.has(p.id), `duplicate ${p.id}`);
+    seen.add(p.id);
+    assert.equal(f.geometry.type, 'MultiPolygon');
+    const pts = f.geometry.coordinates.flat(2);
+    const lons = pts.map((c) => c[0]);
+    const lats = pts.map((c) => c[1]);
+    const pad = 1.5;
+    assert.ok(
+      p.lat >= Math.min(...lats) - pad && p.lat <= Math.max(...lats) + pad && p.lon >= Math.min(...lons) - pad && p.lon <= Math.max(...lons) + pad,
+      `boundary of ${p.id} is far from its marker`
+    );
+  }
+  for (const p of parks) assert.ok(seen.has(p.id), `${p.id} has no boundary`);
+});

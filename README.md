@@ -1,6 +1,6 @@
 # Interactive Maps
 
-Explorable world maps built on open data, sharing one map toolkit.
+Explorable maps built on open data, sharing one map toolkit.
 
 **Live site: https://richardszhu.github.io/interactive-maps/**
 
@@ -8,6 +8,8 @@ Explorable world maps built on open data, sharing one map toolkit.
 | --- | --- |
 | [World Heritage Explorer](#world-heritage-explorer): every UNESCO World Heritage site | [/world-heritage/](https://richardszhu.github.io/interactive-maps/world-heritage/) |
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
+| [U.S. National Parks](#us-national-parks): every national park and NPS site, with its boundary | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
+| [National Parks of Canada](#national-parks-of-canada): every Canadian national park | [/canada-parks/](https://richardszhu.github.io/interactive-maps/canada-parks/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -132,6 +134,82 @@ To refresh everything: `npm run build-data:advisories && npm run fetch-area-page
 
 ---
 
+## U.S. National Parks
+
+Every **U.S. national park** (64, with Chiricahua in 2026), and every other unit of the National Park
+System (429 in all): monuments, historic sites, battlefields, seashores, lakeshores, recreation areas,
+preserves, parkways and trails. Each has its official boundary, and you can keep a checklist of the
+ones you have visited.
+
+![U.S. national parks and NPS sites on a map, coloured by type, visited ones in orange](public/shared/thumbs/national-parks.jpg)
+
+### Features
+
+- **Colour by type**: national parks (green, shown at first), monuments, historic sites, seashores /
+  lakes / rivers, preserves, and parkways / trails / other. Toggle each with the chips; the boundaries of
+  the non-park sites load the first time you show them.
+- **Official boundaries** from the National Park Service, including every separate part of a park (Saguaro's two
+  districts, Theodore Roosevelt's three units, Channel Islands' islands). Where a national preserve
+  adjoins a park or monument (Denali, Katmai, Wrangell–St. Elias, Great Sand Dunes, …) it is drawn dashed.
+- **Visited checklist**: tick a site in the list or its details panel. Visited sites turn orange on the
+  map, and the header counts them. The checklist is kept in your browser (localStorage) and isn't sent anywhere.
+- **Details panel**: photo, date established, area, recreation visitors with their rank (national parks),
+  description, World Heritage Site / Biosphere Reserve tags, nearest sites, and links to **nps.gov** and Wikipedia.
+- **Quick jumps** to the lower 48, Alaska, Hawaii, the Caribbean, American Samoa, and Guam & Saipan.
+- **Filters**: type, visited / not visited, state, World Heritage Sites, Biosphere Reserves. Sort by name,
+  most / least visited, largest, oldest, newest or state.
+- 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=stli` the Statue of Liberty).
+
+### Data
+
+`npm run build-data:parks` regenerates `public/national-parks/data/` (takes about a minute; Wikipedia
+responses are cached in `scripts/.cache/parks/`):
+
+| Source | Used for |
+| --- | --- |
+| [NPS Land Resources Division boundaries](https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer) (ArcGIS) | every unit: code, name, designation, state, boundary (and its national preserve) |
+| [Wikipedia – List of national parks of the United States](https://en.wikipedia.org/wiki/List_of_national_parks_of_the_United_States) (CC BY-SA) | national parks: date established, area, recreation visitors, description, photo, nps.gov page |
+| [Wikipedia – List of areas in the National Park System](https://en.wikipedia.org/wiki/List_of_areas_in_the_United_States_National_Park_System), page summaries | every other unit: its article, area, description, photo and location |
+| [Wikidata](https://www.wikidata.org/) | the year each other unit was established |
+
+The NPS designations are grouped into the map's six types in `CATEGORIES` in the build script.
+National parks are matched to their boundary unit by name ("Zion" → Zion National Park), since Sequoia
+and Kings Canyon share one nps.gov site. Other units are matched to Wikipedia by name.
+`SITE_FALLBACK`, `UNIT_FALLBACK` and `WIKI_FALLBACK` cover the names the matching misses. Boundaries are
+generalised server-side, with a tolerance that scales with each unit's size, and split into two files:
+the national parks, and everything else (loaded on demand).
+
+---
+
+## National Parks of Canada
+
+Every **Canadian national park and national park reserve** (48, with Pituamkek in 2024), Rouge
+National Urban Park and the four national marine conservation areas, with boundaries and a visited
+checklist.
+
+![Canada's national parks on a map, visited ones in orange](public/shared/thumbs/canada-parks.jpg)
+
+It's the same map as the U.S. one (`shared/parks-map.js`), with Canada's data. Parks are red,
+the urban park purple and marine areas blue; the details panel adds each park's natural region and links
+to **Parks Canada**. Quick jumps go to the Rockies & Pacific, the Prairies, Ontario & Québec, the
+Atlantic and the North. Deep links: `canada-parks/#park=banff`.
+
+### Data
+
+`npm run build-data:canada` regenerates `public/canada-parks/data/` (takes a few seconds):
+
+| Source | Used for |
+| --- | --- |
+| [Wikipedia – List of national parks of Canada](https://en.wikipedia.org/wiki/List_of_national_parks_of_Canada) (CC BY-SA) | every park: name, province, location, date established, area, visitors, natural region, description, photo, World Heritage / Biosphere marks |
+| [Wikidata](https://www.wikidata.org/) | each park's Parks Canada page (`URL_FALLBACK` for the ones it lacks) |
+| [UNEP-WCMC World Database on Protected Areas](https://www.protectedplanet.net/) (from Canada's CPCAD) | boundaries, matched by name and designation (`WDPA_FALLBACK` for misses) |
+
+The government's own [legislative boundaries](https://open.canada.ca/data/en/dataset/9e1507cd-f25c-4c64-995b-6563bf9d65bd)
+leave out parks not yet scheduled under the Canada National Parks Act (Pukaskwa, Bruce Peninsula, Sable
+Island, Mealy Mountains, Pituamkek), so the boundaries come from the WDPA instead.
+
+---
+
 ## Deploy
 
 Every push to `main` runs the tests and publishes `public/` to GitHub Pages
@@ -158,9 +236,15 @@ public/
                            lazily rendered result list and detail view, deep links, filter chips
   world-heritage/          index.html, app.js, styles.css, data/
   travel-advisories/       index.html, app.js, styles.css, data/
+  shared/parks-map.{js,css} the national parks maps (U.S. and Canada): categories, boundaries,
+                           details, visited checklist; each page calls parksMap() with its settings
+  national-parks/          index.html, app.js (settings), data/
+  canada-parks/            index.html, app.js (settings), data/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
-  world-heritage/build-data.mjs, travel-advisories/build-data.mjs   data pipelines
+  world-heritage/build-data.mjs, travel-advisories/build-data.mjs,
+  national-parks/build-data.mjs, canada-parks/build-data.mjs         data pipelines
+  lib/parks.mjs            what the two parks pipelines share (Wikipedia, Wikidata, ArcGIS helpers)
   serve.mjs (static server), vendor.mjs
 tests/                     node:test suites
 ```
