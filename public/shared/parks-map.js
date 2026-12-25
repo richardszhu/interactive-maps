@@ -20,7 +20,6 @@ const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wi
  * @param {string[]} cfg.countries     data folders, one per country ("data/us/"); each holds parks.json
  *                                     and the boundary files its meta.files names
  * @param {string} cfg.storageKey      localStorage key of the visited checklist
- * @param {string[]} [cfg.oldStorageKeys] earlier checklists to fold into it (from retired maps)
  * @param {Array}  cfg.jumps           [[label, [[s, w], [n, e]]], …] quick-jump buttons; the first is the start view
  * @param {(state, visited) => string} cfg.stats  the line under the title
  *
@@ -59,23 +58,12 @@ export function parksMap(cfg) {
   };
 
   // ---------------------------------------------------------------- visited checklist (kept in this browser)
-  function readList(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) || '[]');
-    } catch {
-      return [];
-    }
-  }
   function loadVisited() {
-    const visited = new Set(readList(cfg.storageKey));
-    // fold in the checklists of maps this one replaced, once
-    const old = (cfg.oldStorageKeys || []).filter((k) => localStorage.getItem(k) != null);
-    if (old.length) {
-      for (const k of old) readList(k).forEach((id) => visited.add(id));
-      saveVisited(visited);
-      old.forEach((k) => localStorage.removeItem(k));
+    try {
+      return new Set(JSON.parse(localStorage.getItem(cfg.storageKey) || '[]'));
+    } catch {
+      return new Set();
     }
-    return visited;
   }
   function saveVisited(visited) {
     try {

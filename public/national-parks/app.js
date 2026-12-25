@@ -6,7 +6,6 @@ parksMap({
   name: 'National Parks',
   countries: ['data/us/', 'data/ca/'],
   storageKey: 'national-parks:visited',
-  oldStorageKeys: ['canada-parks:visited'], // the Canada map that this one absorbed
   noun: ['site', 'sites'],
   // the first is the start view; the rest jump to the parks off its edges
   jumps: [

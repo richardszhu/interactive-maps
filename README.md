@@ -163,7 +163,6 @@ have visited.
 - **Filters**: type, visited / not visited, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
   most / least visited, largest, oldest, newest or state.
 - 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=banff` Banff).
-  The old Canada map's address, `canada-parks/`, redirects here, and its checklist is folded into this one.
 
 ### Data
 
@@ -232,7 +231,6 @@ public/
   shared/parks-map.{js,css} the national parks map: countries, categories, boundaries, details,
                            visited checklist; national-parks/app.js calls parksMap() with its settings
   national-parks/          index.html, app.js (settings), data/us/, data/ca/
-  canada-parks/            index.html: redirects the old Canada map to national-parks/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,

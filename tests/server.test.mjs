@@ -69,12 +69,6 @@ for (const [name, { title, data }] of Object.entries(MAPS)) {
   });
 }
 
-test('the old Canada parks map redirects to the national parks map, keeping deep links', async () => {
-  const html = await (await fetch(`${BASE}/canada-parks/`)).text();
-  assert.match(html, /location\.replace\('\.\.\/national-parks\/' \+ location\.hash\)/);
-  assert.match(html, /http-equiv="refresh" content="0; url=\.\.\/national-parks\/"/);
-});
-
 test('404 and path traversal are handled', async () => {
   assert.equal((await fetch(`${BASE}/nope.txt`)).status, 404);
   assert.notEqual((await fetch(`${BASE}/..%2f..%2fpackage.json`)).status, 200);
