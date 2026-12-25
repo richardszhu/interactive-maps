@@ -129,7 +129,13 @@ Which states / provinces an area covers is kept by hand in `areas.mjs`, with the
 checked against: when the feed has a newer date for that advisory, the build prints a warning to check
 it and bump `asOf`.
 
-To refresh everything: `npm run build-data:advisories && npm run fetch-area-pages:advisories && npm run build-data:advisories`.
+**Refresh from GitHub:** run the [Refresh travel advisories](.github/workflows/refresh-advisories.yml)
+workflow from the Actions tab (*Run workflow*). It rebuilds the data; if anything changed and the tests
+pass, it commits the data to `main` and deploys the site. When an advisory is newer than its areas in
+`areas.mjs`, the run shows a warning and the details panel says the drawn areas may be out of date, until
+someone checks them and bumps `asOf`.
+
+To refresh everything by hand: `npm run build-data:advisories && npm run fetch-area-pages:advisories && npm run build-data:advisories`.
 
 ---
 

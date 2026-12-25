@@ -1,0 +1,44 @@
+name: Refresh travel advisories
+
+# Run by hand from the Actions tab: rebuilds the travel advisory data from the State Department feed.
+# When something changed and the tests pass, commits it to main and deploys the site.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the data
+  actions: write # start the deploy
+
+concurrency:
+  group: refresh-advisories
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm run build-data:advisories
+      - run: npm test
+      - name: Commit and deploy if the data changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add public/travel-advisories/data
+          if git diff --cached --quiet; then
+            echo "No advisory changes."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh travel advisory data"
+          git push origin HEAD:main
+          # a push made with the workflow token doesn't trigger other workflows
+          gh workflow run pages.yml --ref main
