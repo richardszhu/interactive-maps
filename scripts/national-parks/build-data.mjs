@@ -22,6 +22,7 @@ import {
   ROOT, qs, round, getJSON, pool, wikitext, wikiSummaries, wikidataFacts, shorten, plain, tableRows, nameKey, areaKm2,
   mergePolygons, offsetFor, writeData,
 } from '../lib/parks.mjs';
+import { COLORS } from '../lib/park-colors.mjs';
 
 const OUT = join(ROOT, 'public', 'national-parks', 'data', 'us');
 const NPS = 'https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer';
@@ -49,19 +50,19 @@ const WIKI_FALLBACK = {
 
 /** The map's colour groups, and the NPS designations ("UNIT_TYPE") in each. */
 const CATEGORIES = [
-  { id: 'park', label: 'National parks', color: '#2f7d4a', on: true, main: true },
-  { id: 'monument', label: 'Monuments', color: '#a0522d', types: ['National Monuments'] },
+  { id: 'park', label: 'National parks', color: COLORS.park, on: true, main: true },
+  { id: 'monument', label: 'Monuments', color: COLORS.monument, types: ['National Monuments'] },
   {
-    id: 'historic', label: 'Historic sites', color: '#7b4fa8',
+    id: 'historic', label: 'Historic sites', color: COLORS.historic,
     types: ['National Historic Sites', 'National Historical Parks', 'International Historic Sites', 'National Memorials',
       'National Battlefields', 'National Battlefield Parks', 'National Battlefield Sites', 'National Military Parks'],
   },
   {
-    id: 'recreation', label: 'Seashores, lakes & rivers', color: '#1f78b4',
+    id: 'recreation', label: 'Seashores, lakes & rivers', color: COLORS.water,
     types: ['National Recreation Areas', 'National Seashores', 'National Lakeshores', 'National Rivers', 'National Wild & Scenic Rivers'],
   },
-  { id: 'preserve', label: 'Preserves', color: '#7a8f1f', types: ['National Preserves', 'National Reserves'] },
-  { id: 'other', label: 'Parkways, trails & other', color: '#6c757d', types: ['Parkways', 'National Scenic Trails', 'National Trails System', 'Other Designations', 'Affiliated Areas'] },
+  { id: 'preserve', label: 'Preserves', color: COLORS.preserve, types: ['National Preserves', 'National Reserves'] },
+  { id: 'other', label: 'Parkways, trails & other', color: COLORS.other, types: ['Parkways', 'National Scenic Trails', 'National Trails System', 'Other Designations', 'Affiliated Areas'] },
 ];
 const CATEGORY_OF = Object.fromEntries(CATEGORIES.flatMap((c) => (c.types || []).map((t) => [t, c.id])));
 const SINGULAR = {

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { COLORS } from '../scripts/lib/park-colors.mjs';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../public/national-parks/data/ca/${f}`, import.meta.url)));
 const { meta, parks } = read('parks.json');
@@ -48,6 +49,8 @@ test('fits next to the U.S. data on the national parks map', () => {
   const cats = [...us.meta.categories, ...meta.categories].map((c) => c.id);
   assert.equal(new Set(cats).size, cats.length, 'category ids are shared between countries');
   for (const m of [us.meta, meta]) {
+    for (const c of m.categories) assert.ok(Object.values(COLORS).includes(c.color), `${c.id}: ${c.color} is not a shared colour`);
+    assert.equal(m.categories.find((c) => c.main).color, COLORS.park, 'national parks have one colour');
     assert.ok(m.code && m.country && m.officialLabel && m.boundarySource && m.visitorsLabel && m.files.boundaries, `${m.country} meta is incomplete`);
     assert.equal(m.categories.filter((c) => c.main).length, 1, `${m.country} needs one main category`);
     if (m.categories.some((c) => c.lazy)) assert.ok(m.files.other, `${m.country} has lazy categories but no second boundary file`);

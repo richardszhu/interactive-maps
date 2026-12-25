@@ -141,13 +141,13 @@ sites, battlefields, seashores, recreation areas, preserves, parkways and trails
 national parks and park reserves (with Pituamkek in 2024), Rouge National Urban Park and its four
 national marine conservation areas. Each has its boundary.
 
-![U.S. and Canadian national parks on one map, coloured by country and type](public/shared/thumbs/national-parks.jpg)
+![U.S. and Canadian national parks on one map, coloured by type](public/shared/thumbs/national-parks.jpg)
 
 ### Features
 
-- **Each country keeps its own types**, as a group of chips under its name. U.S.: national parks
-  (green, shown at first), monuments, historic sites, seashores / lakes / rivers, preserves, and
-  parkways / trails / other. Canada: national parks (red), the urban park, marine conservation areas.
+- **Each country keeps its own types**, as a group of chips under its name, but a type has the same
+  colour everywhere (`scripts/lib/park-colors.mjs`). U.S.: national parks (green, shown at first), monuments, historic sites, seashores / lakes / rivers, preserves, and
+  parkways / trails / other. Canada: national parks, the urban park, marine conservation areas.
   Clicking a country's name shows all of its types (or hides them). The boundaries of the U.S. non-park
   sites load the first time you show them.
 - **Boundaries**, including every separate part of a park (Saguaro's two districts, Theodore Roosevelt's
