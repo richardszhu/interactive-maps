@@ -1,11 +1,10 @@
 /* National Parks – every national park in the U.S. and Canada (and every other U.S. National Park
-   Service site and Canadian marine conservation area), with a checklist of the ones you have visited. */
+   Service site and Canadian marine conservation area). */
 import { parksMap } from '../shared/parks-map.js';
 
 parksMap({
   name: 'National Parks',
   countries: ['data/us/', 'data/ca/'],
-  storageKey: 'national-parks:visited',
   noun: ['site', 'sites'],
   // the first is the start view; the rest jump to the parks off its edges
   jumps: [
@@ -17,14 +16,9 @@ parksMap({
     ['Samoa', [[-14.4, -170.85], [-14.15, -169.4]]],
     ['Guam', [[13.2, 144.5], [15.3, 145.9]]],
   ],
-  stats(state, visited) {
+  stats(state) {
     const isPark = (p) => state.cats.get(p.category).main;
     const parks = state.parks.filter(isPark);
-    const vParks = visited.filter(isPark).length;
-    const others = visited.length - vParks;
-    const you = visited.length
-      ? `you have visited ${vParks} national park${vParks === 1 ? '' : 's'}${others ? ` and ${others} other site${others === 1 ? '' : 's'}` : ''}`
-      : 'tick the ones you have visited';
-    return `${parks.length} national parks in ${state.countries.size} countries · ${state.parks.length} sites · ${you}`;
+    return `${parks.length} national parks in ${state.countries.size} countries · ${state.parks.length} sites`;
   },
 });
