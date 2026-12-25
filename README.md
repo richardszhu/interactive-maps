@@ -139,10 +139,9 @@ Every **national park in the United States and Canada** on one map: the 64 U.S. 
 Chiricahua in 2026) and every other unit of the National Park System (429 in all: monuments, historic
 sites, battlefields, seashores, recreation areas, preserves, parkways and trails), and Canada's 48
 national parks and park reserves (with Pituamkek in 2024), Rouge National Urban Park and its four
-national marine conservation areas. Each has its boundary, and you can keep a checklist of the ones you
-have visited.
+national marine conservation areas. Each has its boundary.
 
-![U.S. and Canadian national parks on one map, coloured by country and type, visited ones in orange](public/shared/thumbs/national-parks.jpg)
+![U.S. and Canadian national parks on one map, coloured by country and type](public/shared/thumbs/national-parks.jpg)
 
 ### Features
 
@@ -154,13 +153,11 @@ have visited.
 - **Boundaries**, including every separate part of a park (Saguaro's two districts, Theodore Roosevelt's
   three units). Where a U.S. national preserve adjoins a park or monument (Denali, Katmai, Wrangell–St.
   Elias, …) it is drawn dashed. Parks that meet at the border, like Waterton Lakes and Glacier, sit side by side.
-- **Visited checklist**: tick a site in the list or its details panel. Visited sites turn orange on the
-  map, and the header counts them. The checklist is kept in your browser (localStorage) and isn't sent anywhere.
 - **Details panel**: photo, date established, area, visitors with their rank in the country,
   description, World Heritage Site / Biosphere Reserve tags, nearest sites (across the border too), and
   links to **nps.gov** or **Parks Canada**, and Wikipedia.
 - **Quick jumps** to the U.S. & southern Canada, Alaska & Yukon, the Arctic, Hawaii, the Caribbean, American Samoa and Guam.
-- **Filters**: type, visited / not visited, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
+- **Filters**: type, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
   most / least visited, largest, oldest, newest or state.
 - 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=banff` Banff).
 
@@ -228,8 +225,8 @@ public/
                            lazily rendered result list and detail view, deep links, filter chips
   world-heritage/          index.html, app.js, styles.css, data/
   travel-advisories/       index.html, app.js, styles.css, data/
-  shared/parks-map.{js,css} the national parks map: countries, categories, boundaries, details,
-                           visited checklist; national-parks/app.js calls parksMap() with its settings
+  shared/parks-map.{js,css} the national parks map: countries, categories, boundaries, details;
+                           national-parks/app.js calls parksMap() with its settings
   national-parks/          index.html, app.js (settings), data/us/, data/ca/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/

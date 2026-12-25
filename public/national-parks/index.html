@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>National Parks Map – every national park in the U.S. and Canada, with boundaries</title>
-  <meta name="description" content="Interactive map of every national park in the United States and Canada – plus every U.S. monument, historic site and seashore, and Canada's marine conservation areas – with boundaries, photos and a checklist of the parks you have visited.">
+  <meta name="description" content="Interactive map of every national park in the United States and Canada – plus every U.S. monument, historic site and seashore, and Canada's marine conservation areas – with boundaries and photos.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏞️%3C/text%3E%3C/svg%3E">
   <script src="../shared/theme.js"></script>
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
@@ -35,19 +35,15 @@
       <section id="list-view">
         <div class="filters">
           <div id="cat-chips" class="chips" role="group" aria-label="Show"></div>
-          <div class="chips" role="group" aria-label="Visited">
-            <label class="chip" style="--c:var(--park)"><input type="checkbox" name="visit" value="todo" checked><span class="dot"></span>Not visited <em data-count="todo"></em></label>
-            <label class="chip" style="--c:var(--visited)"><input type="checkbox" name="visit" value="visited" checked><span class="dot"></span>Visited <em data-count="visited"></em></label>
-          </div>
 
           <details id="more-filters">
             <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
             <div class="filter-grid">
               <label>State, province or territory
-                <select id="region"><option value="">Everywhere</option></select>
+                <select id="region" autocomplete="off"><option value="">Everywhere</option></select>
               </label>
-              <label class="check"><input type="checkbox" id="whs"> Only <b>World Heritage Sites</b></label>
-              <label class="check"><input type="checkbox" id="biosphere"> Only <b>Biosphere Reserves</b></label>
+              <label class="check"><input type="checkbox" id="whs" autocomplete="off"> Only <b>World Heritage Sites</b></label>
+              <label class="check"><input type="checkbox" id="biosphere" autocomplete="off"> Only <b>Biosphere Reserves</b></label>
               <button id="reset-filters" class="link-btn" type="button">Reset all filters</button>
             </div>
           </details>
@@ -56,8 +52,8 @@
         <div class="list-toolbar">
           <span id="result-count" aria-live="polite"></span>
           <div class="list-tools">
-            <label class="check small" title="Only list parks visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
-            <select id="sort" aria-label="Sort">
+            <label class="check small" title="Only list parks visible in the current map view"><input type="checkbox" id="in-view" autocomplete="off"> In view</label>
+            <select id="sort" autocomplete="off" aria-label="Sort">
               <option value="name">A–Z</option>
               <option value="visitors-desc">Most visited</option>
               <option value="visitors-asc">Least visited</option>
@@ -94,7 +90,6 @@
         <div><span class="sw" style="--c:var(--park)"></span>U.S. national park</div>
         <div><span class="sw" style="--c:#c8102e"></span>Canadian national park</div>
         <div><span class="sw sw-minor" style="--c:#6c757d"></span>Other site</div>
-        <div><span class="sw" style="--c:var(--visited)"></span>Visited</div>
         <div class="legend-sep"></div>
         <div><span class="area"></span>Park boundary</div>
         <div><span class="area area-preserve"></span>National preserve</div>

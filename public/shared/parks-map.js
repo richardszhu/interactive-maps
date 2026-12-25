@@ -1,16 +1,15 @@
 /*
  * parks-map – national parks of one or more countries on one map: boundaries, colour groups per
- * country (national parks, monuments, marine areas, …), details, filters and a checklist of the
- * parks you have visited. Each country's data is a folder built by its own script
+ * country (national parks, monuments, marine areas, …), details and filters.
+ * Each country's data is a folder built by its own script
  * (scripts/national-parks/build-data.mjs for the U.S., scripts/canada-parks/build-data.mjs for
  * Canada); the page lists the folders in cfg.countries.
  */
 import {
   $, esc, highlight, norm, createMap, inBounds, distanceKm, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute, chipGroup,
+  ResultList, initSidebar, hashRoute,
 } from './map-kit.js';
 
-const VISITED = '#d9822b';
 const IMAGE_URL = (file, w = 800) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${w}`;
 const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wiki.replace(/ /g, '_'))}`;
 
@@ -19,9 +18,8 @@ const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wi
  * @param {string} cfg.name            the map's name, for the page title ("National Parks")
  * @param {string[]} cfg.countries     data folders, one per country ("data/us/"); each holds parks.json
  *                                     and the boundary files its meta.files names
- * @param {string} cfg.storageKey      localStorage key of the visited checklist
  * @param {Array}  cfg.jumps           [[label, [[s, w], [n, e]]], …] quick-jump buttons; the first is the start view
- * @param {(state, visited) => string} cfg.stats  the line under the title
+ * @param {(state) => string} cfg.stats  the line under the title
  *
  * Each country's meta gives its code, name, categories (ids unique across countries; `main` for
  * its national parks, `lazy` for those whose boundaries are in meta.files.other, loaded the first
@@ -36,10 +34,9 @@ export function parksMap(cfg) {
     cats: new Map(), // id -> { label, color, on }
     markers: new Map(), // id -> L.Marker
     shapes: new Map(), // id -> { park?: L.GeoJSON, preserve?: L.GeoJSON }
-    visited: loadVisited(),
     filtered: [],
     selectedId: null,
-    filters: { q: '', cats: new Set(), visit: new Set(['todo', 'visited']), region: '', whs: false, biosphere: false, inView: false },
+    filters: { q: '', cats: new Set(), region: '', whs: false, biosphere: false, inView: false },
     sort: 'name',
     otherLoaded: new Set(), // country codes whose "other" boundaries were requested
   };
@@ -57,42 +54,7 @@ export function parksMap(cfg) {
     activeFilterCount: $('#active-filter-count'),
   };
 
-  // ---------------------------------------------------------------- visited checklist (kept in this browser)
-  function loadVisited() {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(cfg.storageKey) || '[]'));
-    } catch {
-      return new Set();
-    }
-  }
-  function saveVisited(visited) {
-    try {
-      localStorage.setItem(cfg.storageKey, JSON.stringify([...visited].sort()));
-    } catch {}
-  }
-
-  function toggleVisited(id) {
-    if (state.visited.has(id)) state.visited.delete(id);
-    else state.visited.add(id);
-    saveVisited(state.visited);
-    refreshPark(id);
-    updateCounts();
-    applyFilters();
-  }
-
-  /** Redraw everything that shows whether a park was visited. */
-  function refreshPark(id) {
-    const p = state.byId.get(id);
-    state.markers.get(id)?.setIcon(pinIcon(p, id === state.selectedId));
-    state.markers.get(id)?.setTooltipContent(tooltipHtml(p));
-    state.shapes.get(id)?.park?.setTooltipContent(tooltipHtml(p));
-    restyleShapes(id);
-    if (id === state.selectedId) renderDetail(p);
-  }
-
-  const isVisited = (p) => state.visited.has(p.id);
-  const catColor = (p) => state.cats.get(p.category)?.color ?? '#666';
-  const colorOf = (p) => (isVisited(p) ? VISITED : catColor(p));
+  const colorOf = (p) => state.cats.get(p.category)?.color ?? '#666';
   const isMain = (p) => !!state.cats.get(p.category)?.main; // national parks: bigger pins
   const countryOf = (p) => state.countries.get(p.country);
 
@@ -124,14 +86,14 @@ export function parksMap(cfg) {
   }
 
   function pinIcon(p, selected = false) {
-    const cls = ['park-pin', isMain(p) ? '' : 'minor', isVisited(p) ? 'visited' : '', selected ? 'selected' : ''].filter(Boolean).join(' ');
+    const cls = ['park-pin', isMain(p) ? '' : 'minor', selected ? 'selected' : ''].filter(Boolean).join(' ');
     const size = isMain(p) ? 20 : 16;
     return L.divIcon({ html: `<div class="${cls}" style="--c:${colorOf(p)}"></div>`, className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
   }
 
   function tooltipHtml(p) {
     const v = p.visitors ? ` · ${fmtVisitors(p.visitors)} visitors` : '';
-    return `${esc(p.name)}${isVisited(p) ? ' ✓' : ''}<small>${esc(p.type)} · ${esc(p.states.join(', '))}${v}</small>`;
+    return `${esc(p.name)}<small>${esc(p.type)} · ${esc(p.states.join(', '))}${v}</small>`;
   }
 
   function shapeStyle(p, kind, hi = false) {
@@ -208,7 +170,7 @@ export function parksMap(cfg) {
       .map((meta) => `<div class="cat-group" role="group" aria-label="${esc(meta.country)}">`
         + (many ? `<button type="button" class="cat-country" data-country="${meta.code}" title="Show or hide all of ${esc(meta.country)}">${esc(meta.country)}</button>` : '')
         + meta.categories
-          .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}"${c.on ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
+          .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}" autocomplete="off"${c.on ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
           .join('')
         + '</div>')
       .join('');
@@ -238,7 +200,7 @@ export function parksMap(cfg) {
     }
     const generated = [...state.countries.values()].map((m) => m.generated).sort()[0];
     if (generated) $('#generated').textContent = ` · updated ${generated.slice(0, 10)}`;
-    updateCounts();
+    el.stats.textContent = cfg.stats(state);
     applyFilters();
   }
 
@@ -267,17 +229,9 @@ export function parksMap(cfg) {
     }
   }
 
-  function updateCounts() {
-    const v = state.parks.filter(isVisited).length;
-    $('[data-count="visited"]').textContent = v;
-    $('[data-count="todo"]').textContent = state.parks.length - v;
-    el.stats.textContent = cfg.stats(state, state.parks.filter(isVisited));
-  }
-
   // ---------------------------------------------------------------- filtering
   function matches(p, f) {
     if (!f.cats.has(p.category)) return false;
-    if (!f.visit.has(isVisited(p) ? 'visited' : 'todo')) return false;
     if (f.region && !p.states.includes(f.region)) return false;
     if (f.whs && !p.whs) return false;
     if (f.biosphere && !p.biosphere) return false;
@@ -350,13 +304,11 @@ export function parksMap(cfg) {
     countEl: $('#result-count'),
     noun: cfg.noun || ['park', 'parks'],
     row(p, q) {
-      const v = isVisited(p);
       const extra = rowExtra(p);
       const type = isMain(p) && !/reserve/i.test(p.type) ? '' : `${esc(p.type)} · `;
       return {
         color: colorOf(p),
-        html: `<button type="button" class="r-visit${v ? ' on' : ''}" data-visit="${p.id}" title="${v ? 'Visited – click to undo' : 'Mark as visited'}" aria-label="${v ? 'Unmark' : 'Mark'} ${esc(p.name)} as visited" aria-pressed="${v}">✓</button>`
-          + `<div class="r-name">${highlight(p.name, q)}</div><div class="r-meta">${type}${highlight(p.states.join(', '), q)}${extra ? ` · ${extra}` : ''}</div>`,
+        html: `<div class="r-name">${highlight(p.name, q)}</div><div class="r-meta">${type}${highlight(p.states.join(', '), q)}${extra ? ` · ${extra}` : ''}</div>`,
       };
     },
     onSelect: (id) => selectPark(id),
@@ -366,13 +318,6 @@ export function parksMap(cfg) {
       state.markers.get(id)?._icon?.querySelector('.park-pin')?.classList.toggle('selected', on);
     },
   });
-  // the ✓ button in a row ticks the park off without opening it
-  $('#results').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-visit]');
-    if (!b) return;
-    e.stopPropagation();
-    toggleVisited(b.dataset.visit);
-  }, true);
 
   function renderList() {
     let items = state.filtered;
@@ -437,7 +382,6 @@ export function parksMap(cfg) {
   }
 
   function renderDetail(p) {
-    const v = isVisited(p);
     const img = p.image
       ? `<img class="d-hero" src="${IMAGE_URL(p.image)}" alt="${esc(p.fullName)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">`
       : '';
@@ -447,7 +391,7 @@ export function parksMap(cfg) {
       ${img}
       <div class="d-body">
         <div class="d-tags">
-          <span class="tag" style="--c:${catColor(p)}">${esc(p.type)}</span>
+          <span class="tag" style="--c:${colorOf(p)}">${esc(p.type)}</span>
           ${p.whs ? '<span class="tag plain">World Heritage Site</span>' : ''}
           ${p.biosphere ? '<span class="tag plain">Biosphere Reserve</span>' : ''}
           ${p.preserve ? '<span class="tag plain">With national preserve</span>' : ''}
@@ -459,9 +403,6 @@ export function parksMap(cfg) {
           <div><dt>Area</dt><dd>${p.areaKm2 ? fmtArea(p.areaKm2) : '—'}</dd></div>
           <div><dt>${esc(meta.visitorsLabel)}</dt><dd>${p.visitors ? `${fmtVisitors(p.visitors)}${rank}` : '—'}</dd></div>
         </dl>
-        <button type="button" class="visit-btn${v ? ' on' : ''}" data-act="visit" aria-pressed="${v}">
-          <span class="box">✓</span>${v ? 'Visited' : 'Mark as visited'}
-        </button>
         <div class="d-actions">
           <a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(meta.officialLabel)} ↗</a>
           ${p.wiki ? `<a class="btn" href="${WIKI_URL(p)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ''}
@@ -484,7 +425,6 @@ export function parksMap(cfg) {
   el.detail.addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-act="zoom"]')) flyToPark(state.byId.get(state.selectedId));
-    if (t.closest('[data-act="visit"]')) toggleVisited(state.selectedId);
     const near = t.closest('.d-nearby li[data-id]');
     if (near) selectPark(near.dataset.id);
   });
@@ -508,10 +448,6 @@ export function parksMap(cfg) {
     onEscape: () => state.selectedId && clearSelection(),
   });
 
-  const resetVisit = chipGroup('visit', (visit) => {
-    state.filters.visit = visit;
-    applyFilters();
-  });
   el.region.addEventListener('change', () => {
     state.filters.region = el.region.value;
     applyFilters({ fit: true });
@@ -533,7 +469,6 @@ export function parksMap(cfg) {
   });
   $('#reset-filters').addEventListener('click', () => {
     Object.assign(state.filters, { q: '', region: '', whs: false, biosphere: false });
-    state.filters.visit = resetVisit();
     // back to the categories on show at first
     document.querySelectorAll('input[name="cat"]').forEach((c) => (c.checked = !!state.cats.get(c.value)?.on));
     state.filters.cats = new Set([...state.cats.values()].filter((c) => c.on).map((c) => c.id));
@@ -545,14 +480,6 @@ export function parksMap(cfg) {
   $('#random').addEventListener('click', () => {
     const pool = state.filtered.length ? state.filtered : state.parks;
     selectPark(pool[Math.floor(Math.random() * pool.length)].id);
-  });
-  // the visited checklist can change in another tab
-  window.addEventListener('storage', (e) => {
-    if (e.key !== cfg.storageKey) return;
-    state.visited = loadVisited();
-    for (const p of state.parks) refreshPark(p.id);
-    updateCounts();
-    applyFilters();
   });
 
   // expose for debugging / tests
