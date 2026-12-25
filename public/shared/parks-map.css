@@ -1,0 +1,70 @@
+/* The national parks maps (shared/parks-map.js) – what they add to map-kit.css. */
+:root {
+  --visited: #d9822b;
+}
+
+#cat-chips { margin-bottom: 8px; }
+#cat-chips .chip { font-size: 12.5px; padding: 4px 9px; }
+
+/* ------------------------------------------------------------- list: a ✓ button per row */
+.results li { padding-right: 44px; }
+.r-visit {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  width: 24px; height: 24px; border-radius: 6px; padding: 0;
+  border: 1.5px solid var(--line); background: var(--panel); color: transparent;
+  font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.results li:hover .r-visit, .r-visit:focus-visible { color: var(--muted); border-color: var(--muted); }
+.r-visit.on, .results li:hover .r-visit.on { background: var(--visited); border-color: var(--visited); color: #fff; }
+
+/* ------------------------------------------------------------- detail */
+.d-facts dd small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.visit-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 12px; border-radius: 8px; cursor: pointer;
+  border: 1.5px dashed var(--line); background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 14px; font-weight: 600; text-align: left;
+}
+.visit-btn:hover { border-color: var(--visited); }
+.visit-btn .box {
+  width: 22px; height: 22px; border-radius: 6px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--muted); color: transparent; font-weight: 800;
+}
+.visit-btn.on { border-style: solid; border-color: var(--visited); background: color-mix(in srgb, var(--visited) 14%, var(--panel)); }
+.visit-btn.on .box { background: var(--visited); border-color: var(--visited); color: #fff; }
+.d-actions .btn.primary { background: var(--park); border-color: var(--park); }
+.d-actions .btn.primary:hover { filter: brightness(.9); }
+
+/* ------------------------------------------------------------- map */
+.park-pin {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--c); border: 2px solid var(--ring);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .45);
+  transition: transform .12s;
+  display: flex; align-items: center; justify-content: center;
+}
+.park-pin.visited::after { content: '✓'; color: #fff; font-size: 9px; font-weight: 900; line-height: 1; }
+.park-pin.minor { width: 10px; height: 10px; border-width: 1.5px; }
+.park-pin.minor.visited::after { font-size: 7px; }
+.park-pin.selected { transform: scale(1.6); }
+.leaflet-marker-icon:hover .park-pin { transform: scale(1.35); }
+
+.jump-bar { display: flex; flex-wrap: wrap; background: var(--panel); overflow: hidden; max-width: calc(100vw - var(--sidebar-w) - 80px); }
+.jump-bar button {
+  border: none; border-right: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; cursor: pointer;
+}
+.jump-bar button:last-child { border-right: none; }
+.jump-bar button:hover { background: var(--hover); }
+
+.legend .sw-minor { width: 8px; height: 8px; margin: 0 8px 0 1.5px; }
+.legend .area { display: inline-block; width: 16px; height: 11px; margin-right: 6px; vertical-align: -1px; border: 1.6px solid var(--park); background: color-mix(in srgb, var(--park) 25%, transparent); border-radius: 2px; }
+.legend .area-preserve { border-style: dashed; background: color-mix(in srgb, var(--park) 8%, transparent); }
+
+:root[data-theme="dark"] .d-actions .btn.primary { color: #fff; }
+
+@media (max-width: 760px) {
+  .jump-bar { max-width: calc(100vw - 80px); } /* clear of the zoom buttons */
+  .jump-bar button { padding: 5px 7px; font-size: 11px; }
+}

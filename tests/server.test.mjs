@@ -10,6 +10,8 @@ const BASE = `http://localhost:${PORT}`;
 const MAPS = {
   'world-heritage': { title: /World Heritage Explorer/, data: ['sites.json', 'boundaries.json'] },
   'travel-advisories': { title: /Travel Advisory Map/, data: ['advisories.json', 'shapes.json'] },
+  'national-parks': { title: /National Parks/, data: ['parks.json', 'boundaries.json', 'boundaries-other.json'] },
+  'canada-parks': { title: /National Parks of Canada/, data: ['parks.json', 'boundaries.json'] },
 };
 let server;
 
