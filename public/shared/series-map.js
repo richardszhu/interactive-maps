@@ -23,13 +23,21 @@ const WIKI_URL = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(
  * @param {string} cfg.itemWord   what one item of a series is called ("cast", "building")
  * @param {object} cfg.statuses   status id -> { label, long, style }; style is how the marker is drawn:
  *                                'solid' | 'faded' | 'dotted' | 'dashed' | 'gone'. The first status is the main one.
- * @param {(w) => Array} cfg.facts  three [label, value] pairs for the details panel
+ * @param {(w) => Array} [cfg.facts]  three [label, value] pairs for the details panel (default: the item's own `facts`)
+ * @param {number} [cfg.pinSize]  marker diameter in px (default 14; smaller for crowded maps)
+ * @param {boolean} [cfg.legendSeries]  list the series in the legend too (default true)
+ *
+ * Series may carry a `group` ("Architects", "Ancient"…): the chips are then shown under group headings,
+ * and clicking a heading turns its whole group on or off. Items may carry `sortYear` (negative for BC)
+ * for the oldest-first sort; otherwise the first year in `year` is used.
  * @param {(meta, series, works) => string} cfg.stats  the line under the title
  */
 export function seriesMap(cfg) {
   const TITLE = document.title;
   const STATUS = cfg.statuses;
   const MAIN = Object.keys(STATUS)[0];
+  const PIN = cfg.pinSize || 14;
+  const facts = cfg.facts || ((w) => w.facts || []);
   const state = {
     works: [],
     byId: new Map(),
@@ -62,7 +70,8 @@ export function seriesMap(cfg) {
 
   function pinIcon(w, selected = false) {
     const cls = ['work-pin', styleOf(w), selected ? 'selected' : ''].filter(Boolean).join(' ');
-    return L.divIcon({ html: `<div class="${cls}" style="--c:${colorOf(w)}"></div>`, className: '', iconSize: [16, 16], iconAnchor: [8, 8] });
+    const box = PIN + 4; // with the 2px ring
+    return L.divIcon({ html: `<div class="${cls}" style="--c:${colorOf(w)};--s:${PIN}px"></div>`, className: '', iconSize: [box, box], iconAnchor: [box / 2, box / 2] });
   }
 
   function tooltipHtml(w) {
@@ -89,9 +98,9 @@ export function seriesMap(cfg) {
     state.works = works;
     for (const w of works) {
       w._sortName = norm(w.place || w.title).trim();
-      w._year = Number(/-?\d{3,4}/.exec(w.year || '')?.[0]) || null;
+      w._year = w.sortYear ?? (Number(/\d{3,4}/.exec(w.year || '')?.[0]) || null);
       const s = state.series.get(w.series);
-      w._search = norm(`${w.title} ${w.place || ''} ${w.city} ${w.country} ${s.label} ${s.artist || ''} ${w.also || ''}`);
+      w._search = norm(`${w.title} ${w.place || ''} ${w.city} ${w.country} ${s.label} ${s.artist || ''} ${w.group || ''} ${w.also || ''}`);
       state.byId.set(w.id, w);
       const m = L.marker([w.lat, w.lon], { icon: pinIcon(w), riseOnHover: true, keyboard: false, zIndexOffset: w.status === MAIN ? 500 : 0 });
       m.bindTooltip(tooltipHtml(w), { className: 'site-tip', direction: 'top', offset: [0, -8] });
@@ -99,14 +108,26 @@ export function seriesMap(cfg) {
       state.markers.set(w.id, m);
     }
 
-    $('#series-chips').innerHTML = series
-      .map((s) => `<label class="chip" style="--c:${s.color}"><input type="checkbox" name="series" value="${s.id}" checked><span class="dot"></span>${esc(s.label)} <em>${s.count}</em></label>`)
-      .join('');
+    const chip = (s) => `<label class="chip" style="--c:${s.color}"><input type="checkbox" name="series" value="${s.id}" checked><span class="dot"></span>${esc(s.short || s.label)} <em>${s.count}</em></label>`;
+    const groups = [...new Set(series.map((s) => s.group))];
+    $('#series-chips').classList.toggle('grouped', !!groups[0]);
+    $('#series-chips').innerHTML = groups[0]
+      ? groups.map((g) => `<button type="button" class="chip-group-label" data-group="${esc(g)}" title="Show or hide all of these">${esc(g)}</button>${series.filter((s) => s.group === g).map(chip).join('')}`).join('')
+      : series.map(chip).join('');
+    $('#series-chips').addEventListener('click', (e) => {
+      const g = e.target.closest('.chip-group-label')?.dataset.group;
+      if (g == null) return;
+      const boxes = series.filter((s) => s.group === g).map((s) => $(`input[name="series"][value="${s.id}"]`));
+      const on = !boxes.some((b) => b.checked);
+      boxes.forEach((b) => (b.checked = on));
+      boxes[0].dispatchEvent(new Event('change'));
+    });
     const statuses = meta.statuses.filter((st) => meta.counts[st]);
     $('#status-chips').innerHTML = statuses
       .map((st) => `<label class="chip" style="--c:var(--muted)" title="${esc(STATUS[st].long)}"><input type="checkbox" name="status" value="${st}" checked><span class="dot"></span>${esc(STATUS[st].label)} <em>${meta.counts[st]}</em></label>`)
       .join('');
-    $('#legend-series').innerHTML = series
+    if (cfg.legendSeries === false) $('#legend-series').nextElementSibling?.remove();
+    $('#legend-series').innerHTML = cfg.legendSeries === false ? '' : series
       .map((s) => `<div><span class="sw" style="--c:${s.color}"></span>${esc(s.label)}${s.artist ? ` <small>(${esc(s.artist)})</small>` : ''}</div>`)
       .join('');
     $('#legend-status').innerHTML = statuses.map((st) => `<div><span class="sw-status ${STATUS[st].style}"></span>${esc(STATUS[st].long.split(':')[0])}</div>`).join('');
@@ -249,8 +270,8 @@ export function seriesMap(cfg) {
         </div>
         <h2>${esc(w.title)}</h2>
         <div class="d-states">${where}</div>
-        <dl class="d-facts">${cfg.facts(w).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl>
-        <p class="d-desc">${esc(w.note)}</p>
+        <dl class="d-facts">${facts(w).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl>
+        ${w.note ? `<p class="d-desc">${esc(w.note)}</p>` : ''}
         <div class="d-note">${esc(STATUS[w.status].long)}.</div>
         <div class="d-actions">
           <a class="btn primary" href="https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lon}" target="_blank" rel="noopener">Google Maps ↗</a>

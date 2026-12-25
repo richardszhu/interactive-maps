@@ -9,7 +9,7 @@
 // Usage: npm run build-data:sculptures
 
 import { join } from 'node:path';
-import { ROOT, qs, getJSON, writeData } from '../lib/parks.mjs';
+import { ROOT, commonsFiles, writeData } from '../lib/parks.mjs';
 import { SERIES, WORKS } from './works.mjs';
 
 const OUT = join(ROOT, 'public', 'sculpture-series', 'data');
@@ -33,26 +33,6 @@ function check() {
     if (!w.sources?.length || w.sources.some((u) => !/^https?:\/\//.test(u))) problems.push(`${where} needs sources`);
   }
   if (problems.length) throw new Error(`works.mjs has problems:\n  ${problems.join('\n  ')}`);
-}
-
-/** The Commons file names (of `names`) that exist, following redirects to the current name. */
-async function commonsFiles(names) {
-  const found = new Map();
-  for (let i = 0; i < names.length; i += 40) {
-    const batch = names.slice(i, i + 40);
-    const json = await getJSON(`https://commons.wikimedia.org/w/api.php?${qs({
-      action: 'query', titles: batch.map((n) => `File:${n}`).join('|'), redirects: 1, format: 'json', formatversion: 2,
-    })}`);
-    const q = json.query;
-    const back = new Map();
-    for (const { from, to } of [...(q.normalized || []), ...(q.redirects || [])]) back.set(to, back.get(from) || from);
-    for (const p of q.pages) {
-      if (p.missing) continue;
-      const asked = back.get(p.title) || p.title;
-      found.set(asked.replace(/^File:/, ''), p.title.replace(/^File:/, ''));
-    }
-  }
-  return found;
 }
 
 async function main() {

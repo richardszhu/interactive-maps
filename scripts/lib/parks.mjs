@@ -252,6 +252,26 @@ export function offsetFor(km2) {
   return Math.min(0.005, Math.max(0.00002, (km / 111) * 0.004));
 }
 
+/** The Commons file names (of `names`) that exist, following redirects to the current name. */
+export async function commonsFiles(names) {
+  const found = new Map();
+  for (let i = 0; i < names.length; i += 40) {
+    const batch = names.slice(i, i + 40);
+    const json = await getJSON(`https://commons.wikimedia.org/w/api.php?${qs({
+      action: 'query', titles: batch.map((n) => `File:${n}`).join('|'), redirects: 1, format: 'json', formatversion: 2,
+    })}`);
+    const q = json.query;
+    const back = new Map();
+    for (const { from, to } of [...(q.normalized || []), ...(q.redirects || [])]) back.set(to, back.get(from) || from);
+    for (const p of q.pages) {
+      if (p.missing) continue;
+      const asked = back.get(p.title) || p.title;
+      found.set(asked.replace(/^File:/, ''), p.title.replace(/^File:/, ''));
+    }
+  }
+  return found;
+}
+
 export async function writeData(dir, files) {
   await mkdir(dir, { recursive: true });
   for (const [name, data] of Object.entries(files)) await writeFile(join(dir, name), JSON.stringify(data));
