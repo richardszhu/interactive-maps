@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>U.S. National Parks Map – every national park and NPS site, with boundaries</title>
-  <meta name="description" content="Interactive map of every U.S. national park – and every monument, historic site, seashore and other National Park Service site – with official boundaries, photos and a checklist of the parks you have visited.">
+  <title>National Parks Map – every national park in the U.S. and Canada, with boundaries</title>
+  <meta name="description" content="Interactive map of every national park in the United States and Canada – plus every U.S. monument, historic site and seashore, and Canada's marine conservation areas – with boundaries, photos and a checklist of the parks you have visited.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏞️%3C/text%3E%3C/svg%3E">
   <script src="../shared/theme.js"></script>
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
@@ -19,7 +19,7 @@
         <div class="brand-row">
           <div>
             <a class="home-link" href="../">← All maps</a>
-            <h1>U.S. National Parks</h1>
+            <h1>National Parks</h1>
             <p class="subtitle" id="stats">Loading national parks…</p>
           </div>
           <div class="brand-tools">
@@ -28,7 +28,7 @@
           </div>
         </div>
         <div class="search-wrap">
-          <input id="search" type="search" placeholder="Search parks, monuments, states…  ( / )" autocomplete="off" aria-label="Search parks">
+          <input id="search" type="search" placeholder="Search parks, monuments, states, provinces…  ( / )" autocomplete="off" aria-label="Search parks">
         </div>
       </header>
 
@@ -43,8 +43,8 @@
           <details id="more-filters">
             <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
             <div class="filter-grid">
-              <label>State or territory
-                <select id="region"><option value="">All states</option></select>
+              <label>State, province or territory
+                <select id="region"><option value="">Everywhere</option></select>
               </label>
               <label class="check"><input type="checkbox" id="whs"> Only <b>World Heritage Sites</b></label>
               <label class="check"><input type="checkbox" id="biosphere"> Only <b>Biosphere Reserves</b></label>
@@ -64,7 +64,7 @@
               <option value="area-desc">Largest</option>
               <option value="oldest">Oldest</option>
               <option value="newest">Newest</option>
-              <option value="state">State</option>
+              <option value="state">State / province</option>
             </select>
             <button id="random" class="icon-btn" title="Surprise me: random park" aria-label="Random park">🎲</button>
           </div>
@@ -78,20 +78,22 @@
       </section>
 
       <footer class="credits">
-        Data &amp; boundaries: <a href="https://www.nps.gov/" target="_blank" rel="noopener">National Park Service</a>
-        · descriptions: <a href="https://en.wikipedia.org/wiki/List_of_areas_in_the_United_States_National_Park_System" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)
+        Data: <a href="https://www.nps.gov/" target="_blank" rel="noopener">National Park Service</a>,
+        <a href="https://www.protectedplanet.net/" target="_blank" rel="noopener">WDPA</a> (Canada),
+        <a href="https://en.wikipedia.org/wiki/List_of_national_parks_of_Canada" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)
         <span id="generated"></span>
         <div class="made-by">Made by <a href="https://github.com/richardszhu" target="_blank" rel="noopener">Richard Zhu</a></div>
       </footer>
     </aside>
 
     <main id="map-wrap">
-      <div id="map" role="application" aria-label="Map of U.S. national parks"></div>
+      <div id="map" role="application" aria-label="Map of the national parks of the U.S. and Canada"></div>
       <button id="sidebar-open" class="map-btn mobile-only" hidden>☰ Parks</button>
       <div id="legend" class="legend">
         <div class="legend-title">Legend</div>
-        <div><span class="sw" style="--c:var(--park)"></span>National park</div>
-        <div><span class="sw sw-minor" style="--c:#6c757d"></span>Other NPS site</div>
+        <div><span class="sw" style="--c:var(--park)"></span>U.S. national park</div>
+        <div><span class="sw" style="--c:#c8102e"></span>Canadian national park</div>
+        <div><span class="sw sw-minor" style="--c:#6c757d"></span>Other site</div>
         <div><span class="sw" style="--c:var(--visited)"></span>Visited</div>
         <div class="legend-sep"></div>
         <div><span class="area"></span>Park boundary</div>
