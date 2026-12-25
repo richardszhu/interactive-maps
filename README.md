@@ -10,6 +10,7 @@ Explorable maps built on open data, sharing one map toolkit.
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
 | [U.S. National Parks](#us-national-parks): every national park and NPS site, with its boundary | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
 | [National Parks of Canada](#national-parks-of-canada): every Canadian national park | [/canada-parks/](https://richardszhu.github.io/interactive-maps/canada-parks/) |
+| [Sculpture Series](#sculpture-series): every cast of Sphere Within Sphere and Maman | [/sculpture-series/](https://richardszhu.github.io/interactive-maps/sculpture-series/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -208,6 +209,40 @@ The government's own [legislative boundaries](https://open.canada.ca/data/en/dat
 leave out parks not yet scheduled under the Canada National Parks Act (Pukaskwa, Bruce Peninsula, Sable
 Island, Mealy Mountains, Pituamkek), so the boundaries come from the WDPA instead.
 
+## Sculpture Series
+
+Every known cast or version of famous **sculpture series**, on one world map: Arnaldo Pomodoro's
+*Sphere Within Sphere* (and his related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise
+Bourgeois's *Maman*.
+
+![Every cast of Sphere Within Sphere and Maman on a world map](public/shared/thumbs/sculpture-series.jpg)
+
+### Features
+
+- **Colour by series**, and the marker's fill says whether you can see it: on public view (solid), in
+  a museum collection but not on display (faded), on private or corporate grounds (dotted), or
+  listed somewhere but unverified (dashed ring). Toggle each with the chips.
+- **Details panel**: title, year, size, indoors or outdoors, a note on where exactly it stands, the
+  **sources** for the entry, what the series is, and the other casts of the series, nearest first.
+- Filters by country and "outdoors only"; sort by country, place, year or series. 🎲 random cast, deep
+  links (`sculpture-series/#work=vatican`).
+
+### Data
+
+The list is kept by hand in `scripts/sculpture-series/works.mjs`, with sources for every entry:
+there is no official open list for these series. `npm run build-data:sculptures` checks it (and that
+each photo exists on Wikimedia Commons) and writes `public/sculpture-series/data/works.json`.
+
+| Series | What counts | Sources |
+| --- | --- | --- |
+| *Sphere Within Sphere* (Pomodoro) | spheres in public places and collections | museum collection records, the Fondazione Arnaldo Pomodoro's pages and its [works-in-the-world map](https://www.fondazionearnaldopomodoro.it/la-fondazione/arnaldo-pomodoro/arnaldo-pomodoro-opere-nel-mondo/) (for coordinates), [Wikipedia](https://en.wikipedia.org/wiki/Sphere_Within_Sphere), news of installations and sales |
+| *Maman* (Bourgeois) | the steel original and the six bronzes | [Tate](https://www.tate.org.uk/press/press-releases/tate-acquires-louise-bourgeoiss-giant-spider-maman), [Wikipedia](https://en.wikipedia.org/wiki/Maman_(sculpture)), the holding museums |
+
+The foundation's catalogue raisonné would settle the sphere list, but it is behind a login and may not
+be reproduced, so the list is built from public sources and may miss spheres. Versions that are gone
+(the Santa Giulia sphere in Milan, sold in 2025; the Rozzano sphere, burned in 2001) or that no source
+can place are listed in `REMOVED` in `works.mjs` and left off the map.
+
 ---
 
 ## Deploy
@@ -240,10 +275,12 @@ public/
                            details, visited checklist; each page calls parksMap() with its settings
   national-parks/          index.html, app.js (settings), data/
   canada-parks/            index.html, app.js (settings), data/
+  sculpture-series/        index.html, app.js, styles.css, data/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,
-  national-parks/build-data.mjs, canada-parks/build-data.mjs         data pipelines
+  national-parks/build-data.mjs, canada-parks/build-data.mjs,
+  sculpture-series/build-data.mjs (+ works.mjs, the hand-kept list)   data pipelines
   lib/parks.mjs            what the two parks pipelines share (Wikipedia, Wikidata, ArcGIS helpers)
   serve.mjs (static server), vendor.mjs
 tests/                     node:test suites

@@ -12,6 +12,7 @@ const MAPS = {
   'travel-advisories': { title: /Travel Advisory Map/, data: ['advisories.json', 'shapes.json'] },
   'national-parks': { title: /National Parks/, data: ['parks.json', 'boundaries.json', 'boundaries-other.json'] },
   'canada-parks': { title: /National Parks of Canada/, data: ['parks.json', 'boundaries.json'] },
+  'sculpture-series': { title: /Sculpture Series/, data: ['works.json'] },
 };
 let server;
 
