@@ -12,13 +12,13 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-/** Accent-folded, lower-cased, punctuation collapsed to spaces: used for search. */
+/** Accent-folded, lower-cased, punctuation collapsed to spaces (Chinese characters are kept): used for search. */
 export function norm(s) {
   return String(s || '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ');
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ');
 }
 
 /** Escape `text` and wrap the parts matching the (normalised) query terms in <mark>. */

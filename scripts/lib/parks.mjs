@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CACHE = join(ROOT, 'scripts', '.cache', 'parks');
-const UA = { 'User-Agent': 'interactive-maps-builder/1.0' };
+export const UA = { 'User-Agent': 'interactive-maps-builder/1.0' };
 export const WIKI_API = 'https://en.wikipedia.org/w/api.php';
 
 export const qs = (params) => new URLSearchParams(params).toString();

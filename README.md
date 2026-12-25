@@ -8,7 +8,7 @@ Explorable maps built on open data, sharing one map toolkit.
 | --- | --- |
 | [World Heritage Explorer](#world-heritage-explorer): every UNESCO World Heritage site | [/world-heritage/](https://richardszhu.github.io/interactive-maps/world-heritage/) |
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
-| [National Parks](#national-parks): every national park in the U.S. and Canada, and every NPS site, with its boundary | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
+| [National Parks](#national-parks): every national park in the U.S., Canada and China, every NPS site and China's scenic areas | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -141,28 +141,30 @@ To refresh everything by hand: `npm run build-data:advisories && npm run fetch-a
 
 ## National Parks
 
-Every **national park in the United States and Canada** on one map: the 64 U.S. national parks (with
+Every **national park in the United States, Canada and China** on one map: the 64 U.S. national parks (with
 Chiricahua in 2026) and every other unit of the National Park System (429 in all: monuments, historic
 sites, battlefields, seashores, recreation areas, preserves, parkways and trails), and Canada's 48
 national parks and park reserves (with Pituamkek in 2024), Rouge National Urban Park and its four
-national marine conservation areas. Each has its boundary.
+national marine conservation areas, each with its boundary. In China: the five national parks and the 244
+national scenic areas (国家级风景名胜区, like Huangshan and the Li River), the latter as pins.
 
-![U.S. and Canadian national parks on one map, coloured by country and type](public/shared/thumbs/national-parks.jpg)
+![National parks on one map, coloured by type](public/shared/thumbs/national-parks.jpg)
 
 ### Features
 
-- **Each country keeps its own types**, as a group of chips under its name. U.S.: national parks
-  (green, shown at first), monuments, historic sites, seashores / lakes / rivers, preserves, and
-  parkways / trails / other. Canada: national parks (red), the urban park, marine conservation areas.
-  Clicking a country's name shows all of its types (or hides them). The boundaries of the U.S. non-park
+- **Each country keeps its own types**, as a group of chips under its name, but a type has the same
+  colour everywhere (`scripts/lib/park-colors.mjs`). U.S.: national parks (green, shown at first), monuments, historic sites, seashores / lakes / rivers, preserves, and
+  parkways / trails / other. Canada: national parks, the urban park, marine conservation areas.
+  China: national parks, scenic areas. Clicking a country's name shows all of its types (or hides them). The boundaries of the U.S. non-park
   sites load the first time you show them.
 - **Boundaries**, including every separate part of a park (Saguaro's two districts, Theodore Roosevelt's
   three units). Where a U.S. national preserve adjoins a park or monument (Denali, Katmai, Wrangell–St.
   Elias, …) it is drawn dashed. Parks that meet at the border, like Waterton Lakes and Glacier, sit side by side.
 - **Details panel**: photo, date established, area, visitors with their rank in the country,
   description, World Heritage Site / Biosphere Reserve tags, nearest sites (across the border too), and
-  links to **nps.gov** or **Parks Canada**, and Wikipedia.
-- **Quick jumps** to the U.S. & southern Canada, Alaska & Yukon, the Arctic, Hawaii, the Caribbean, American Samoa and Guam.
+  links to **nps.gov** or **Parks Canada**, and Wikipedia. Chinese places also show (and can be searched by)
+  their Chinese name.
+- **Quick jumps** to the U.S. & southern Canada, Alaska & Yukon, the Arctic, Hawaii, the Caribbean, American Samoa, China and Guam.
 - **Filters**: type, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
   most / least visited, largest, oldest, newest or state.
 - 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=banff` Banff).
@@ -203,6 +205,20 @@ leave out parks not yet scheduled under the Canada National Parks Act (Pukaskwa,
 Island, Mealy Mountains, Pituamkek), so the boundaries come from the WDPA instead. Canada's types get a
 `ca-` prefix (`ca-park`) to keep them apart from the U.S. ones.
 
+**China**: `npm run build-data:china` regenerates `data/cn/` (takes a few seconds; needs `npm install`, and a
+`tar` that reads RAR files, like the one in macOS):
+
+| Source | Used for |
+| --- | --- |
+| [Jiang et al. 2025](https://doi.org/10.3974/geodb.2025.05.02.V1), Spatial Distribution Dataset of 244 Scenic and Historic Areas | scenic areas: names, province and county, kind, batch, location (`LOCATION_FIX` for the wrong ones) |
+| [Wikipedia](https://en.wikipedia.org/wiki/List_of_National_Scenic_and_Historic_Areas_of_China) in English, and in [Chinese](https://zh.wikipedia.org/wiki/国家级风景名胜区) for the areas without an English article | descriptions, photos, links (matched by hand in `articles.mjs`) |
+| [Zenodo 18828928](https://zenodo.org/records/18828928) (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/relation/13556512) (ODbL) for Giant Panda | approximate boundaries of the national parks |
+
+China keeps its protected areas out of the WDPA and publishes no boundaries, so the
+parks' are approximate and from their pilot stage: Sanjiangyuan has since grown from 123,000 to 190,700 km², and
+Wuyi Mountain lacks its Jiangxi side. The details panel says so for each. The scenic areas are pins only. They
+are those named up to 2017; provinces have been reorganising theirs since 2026.
+
 ---
 
 ## Deploy
@@ -233,11 +249,12 @@ public/
   travel-advisories/       index.html, app.js, styles.css, data/
   shared/parks-map.{js,css} the national parks map: countries, categories, boundaries, details;
                            national-parks/app.js calls parksMap() with its settings
-  national-parks/          index.html, app.js (settings), data/us/, data/ca/
+  national-parks/          index.html, app.js (settings), data/us/, data/ca/, data/cn/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,
-  national-parks/build-data.mjs (U.S.), canada-parks/build-data.mjs (Canada) data pipelines
+  national-parks/build-data.mjs (U.S.), canada-parks/build-data.mjs (Canada),
+  china-parks/build-data.mjs (China) data pipelines
   lib/parks.mjs            what the parks pipelines share (Wikipedia, Wikidata, ArcGIS helpers)
   serve.mjs (static server), vendor.mjs
 tests/                     node:test suites

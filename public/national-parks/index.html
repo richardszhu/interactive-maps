@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>National Parks Map – every national park in the U.S. and Canada, with boundaries</title>
-  <meta name="description" content="Interactive map of every national park in the United States and Canada – plus every U.S. monument, historic site and seashore, and Canada's marine conservation areas – with boundaries and photos.">
+  <title>National Parks Map – every national park in the U.S., Canada and China</title>
+  <meta name="description" content="Interactive map of every national park in the United States, Canada and China – plus every U.S. monument, historic site and seashore, Canada's marine conservation areas and China's national scenic areas – with boundaries and photos.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏞️%3C/text%3E%3C/svg%3E">
   <script src="../shared/theme.js"></script>
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
@@ -76,6 +76,7 @@
       <footer class="credits">
         Data: <a href="https://www.nps.gov/" target="_blank" rel="noopener">National Park Service</a>,
         <a href="https://www.protectedplanet.net/" target="_blank" rel="noopener">WDPA</a> (Canada),
+        <a href="https://doi.org/10.3974/geodb.2025.05.02.V1" target="_blank" rel="noopener">Jiang et al.</a> and <a href="https://zenodo.org/records/18828928" target="_blank" rel="noopener">Zenodo</a>, <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (China),
         <a href="https://en.wikipedia.org/wiki/List_of_national_parks_of_Canada" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)
         <span id="generated"></span>
         <div class="made-by">Made by <a href="https://github.com/richardszhu" target="_blank" rel="noopener">Richard Zhu</a></div>
@@ -83,12 +84,12 @@
     </aside>
 
     <main id="map-wrap">
-      <div id="map" role="application" aria-label="Map of the national parks of the U.S. and Canada"></div>
+      <div id="map" role="application" aria-label="Map of the national parks of the U.S., Canada and China"></div>
       <button id="sidebar-open" class="map-btn mobile-only" hidden>☰ Parks</button>
       <div id="legend" class="legend">
         <div class="legend-title">Legend</div>
-        <div><span class="sw" style="--c:var(--park)"></span>U.S. national park</div>
-        <div><span class="sw" style="--c:#c8102e"></span>Canadian national park</div>
+        <div><span class="sw" style="--c:var(--park)"></span>National park</div>
+        <div><span class="sw sw-minor" style="--c:#c2388b"></span>Scenic area (China)</div>
         <div><span class="sw sw-minor" style="--c:#6c757d"></span>Other site</div>
         <div class="legend-sep"></div>
         <div><span class="area"></span>Park boundary</div>

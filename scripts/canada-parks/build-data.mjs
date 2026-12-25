@@ -17,6 +17,7 @@
 
 import { join } from 'node:path';
 import { ROOT, qs, round, getJSON, pool, wikitext, wikidataFacts, plain, nameKey, areaKm2, mergePolygons, offsetFor, writeData } from '../lib/parks.mjs';
+import { COLORS } from '../lib/park-colors.mjs';
 
 const OUT = join(ROOT, 'public', 'national-parks', 'data', 'ca');
 const PAGE = 'List_of_national_parks_of_Canada';
@@ -24,9 +25,9 @@ const WDPA = 'https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites
 
 /** The map's colour groups. On the map their ids get a "ca-" prefix, apart from the U.S. ones. */
 const CATEGORIES = [
-  { id: 'park', label: 'National parks', color: '#c8102e', on: true, main: true },
-  { id: 'urban', label: 'Urban park', color: '#d6337a', on: true },
-  { id: 'marine', label: 'Marine conservation areas', color: '#0f8b8d', on: true },
+  { id: 'park', label: 'National parks', color: COLORS.park, on: true, main: true },
+  { id: 'urban', label: 'Urban park', color: COLORS.other, on: true },
+  { id: 'marine', label: 'Marine conservation areas', color: COLORS.water, on: true },
 ];
 /** WDPA designations that each category's rows are matched against. */
 const DESIGNATIONS = {

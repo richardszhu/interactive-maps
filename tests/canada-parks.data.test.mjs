@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { COLORS } from '../scripts/lib/park-colors.mjs';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../public/national-parks/data/ca/${f}`, import.meta.url)));
 const { meta, parks } = read('parks.json');
@@ -41,20 +42,23 @@ test('well-known parks are correct', () => {
   for (const id of ['pukaskwa', 'bruce-peninsula', 'sable-island', 'mealy-mountains', 'pituamkek']) assert.ok(byId.get(id)?.boundary, `${id} has no boundary`);
 });
 
-test('fits next to the U.S. data on the national parks map', () => {
+test('the countries fit together on the national parks map', () => {
   const us = JSON.parse(readFileSync(new URL('../public/national-parks/data/us/parks.json', import.meta.url)));
-  const usIds = new Set(us.parks.map((p) => p.id));
-  for (const p of parks) assert.ok(!usIds.has(p.id), `${p.id} is also a U.S. park id`);
-  const cats = [...us.meta.categories, ...meta.categories].map((c) => c.id);
+  const cn = JSON.parse(readFileSync(new URL('../public/national-parks/data/cn/parks.json', import.meta.url)));
+  const ids = [us, { parks }, cn].flatMap((c) => c.parks.map((p) => p.id));
+  assert.equal(new Set(ids).size, ids.length, 'park ids are shared between countries');
+  const cats = [us.meta, meta, cn.meta].flatMap((m) => m.categories.map((c) => c.id));
   assert.equal(new Set(cats).size, cats.length, 'category ids are shared between countries');
-  for (const m of [us.meta, meta]) {
-    assert.ok(m.code && m.country && m.officialLabel && m.boundarySource && m.visitorsLabel && m.files.boundaries, `${m.country} meta is incomplete`);
+  for (const m of [us.meta, meta, cn.meta]) {
+    for (const c of m.categories) assert.ok(Object.values(COLORS).includes(c.color), `${c.id}: ${c.color} is not a shared colour`);
+    assert.equal(m.categories.find((c) => c.main).color, COLORS.park, 'national parks have one colour');
+    assert.ok(m.code && m.country && m.officialLabel && m.boundarySource && 'visitorsLabel' in m && m.files.boundaries, `${m.country} meta is incomplete`);
     assert.equal(m.categories.filter((c) => c.main).length, 1, `${m.country} needs one main category`);
     if (m.categories.some((c) => c.lazy)) assert.ok(m.files.other, `${m.country} has lazy categories but no second boundary file`);
   }
-  // the map's start view and quick jumps are written for these two countries
+  // the map's start view and quick jumps are written for these countries
   const app = readFileSync(new URL('../public/national-parks/app.js', import.meta.url), 'utf8');
-  assert.match(app, /countries: \['data\/us\/', 'data\/ca\/'\]/);
+  assert.match(app, /countries: \['data\/us\/', 'data\/ca\/', 'data\/cn\/'\]/);
 });
 
 test('every park has one boundary, near it', () => {
