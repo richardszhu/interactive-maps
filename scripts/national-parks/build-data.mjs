@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Builds the static data files used by the U.S. national parks map:
-//   public/national-parks/data/parks.json            – every unit of the National Park System
-//   public/national-parks/data/boundaries.json       – boundaries of the national parks (and the
-//                                                      national preserves that adjoin them)
-//   public/national-parks/data/boundaries-other.json – boundaries of every other unit, loaded only
-//                                                      when the map shows them
+// Builds the U.S. data for the national parks map (public/national-parks/, U.S. and Canada):
+//   public/national-parks/data/us/parks.json            – every unit of the National Park System
+//   public/national-parks/data/us/boundaries.json       – boundaries of the national parks (and the
+//                                                         national preserves that adjoin them)
+//   public/national-parks/data/us/boundaries-other.json – boundaries of every other unit, loaded
+//                                                         only when the map shows them
 //
 // Sources (public, no key needed):
 //   1. National Park Service – Land Resources Division boundary service (ArcGIS): every unit's
@@ -23,7 +23,7 @@ import {
   mergePolygons, offsetFor, writeData,
 } from '../lib/parks.mjs';
 
-const OUT = join(ROOT, 'public', 'national-parks', 'data');
+const OUT = join(ROOT, 'public', 'national-parks', 'data', 'us');
 const NPS = 'https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer';
 const PARKS_PAGE = 'List_of_national_parks_of_the_United_States';
 const AREAS_PAGE = 'List_of_areas_in_the_United_States_National_Park_System';
@@ -49,7 +49,7 @@ const WIKI_FALLBACK = {
 
 /** The map's colour groups, and the NPS designations ("UNIT_TYPE") in each. */
 const CATEGORIES = [
-  { id: 'park', label: 'National parks', color: '#2f7d4a', on: true },
+  { id: 'park', label: 'National parks', color: '#2f7d4a', on: true, main: true },
   { id: 'monument', label: 'Monuments', color: '#a0522d', types: ['National Monuments'] },
   {
     id: 'historic', label: 'Historic sites', color: '#7b4fa8',
@@ -330,10 +330,15 @@ async function main() {
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, all.filter((p) => p.category === c.id).length]));
   const meta = {
     generated: new Date().toISOString(),
+    code: 'us',
     country: 'United States',
     visitorsLabel: `Visitors ${visitorsYear}`,
     regionLabel: 'State',
-    categories: CATEGORIES.map(({ types, ...c }) => c),
+    officialLabel: 'nps.gov',
+    boundarySource: 'National Park Service',
+    // the national parks' boundaries load first; the rest ("lazy" categories) when first shown
+    files: { boundaries: 'boundaries.json', other: 'boundaries-other.json' },
+    categories: CATEGORIES.map(({ types, ...c }) => (c.main ? c : { ...c, lazy: true })),
     counts: { ...counts, total: all.length, withBoundary: all.filter((p) => p.boundary).length, withDescription: all.filter((p) => p.desc).length },
     sources: [
       'National Park Service – Land Resources Division boundaries',

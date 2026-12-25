@@ -10,8 +10,10 @@ const BASE = `http://localhost:${PORT}`;
 const MAPS = {
   'world-heritage': { title: /World Heritage Explorer/, data: ['sites.json', 'boundaries.json'] },
   'travel-advisories': { title: /Travel Advisory Map/, data: ['advisories.json', 'shapes.json'] },
-  'national-parks': { title: /National Parks/, data: ['parks.json', 'boundaries.json', 'boundaries-other.json'] },
-  'canada-parks': { title: /National Parks of Canada/, data: ['parks.json', 'boundaries.json'] },
+  'national-parks': {
+    title: /National Parks/,
+    data: ['us/parks.json', 'us/boundaries.json', 'us/boundaries-other.json', 'ca/parks.json', 'ca/boundaries.json'],
+  },
 };
 let server;
 
@@ -66,6 +68,12 @@ for (const [name, { title, data }] of Object.entries(MAPS)) {
     }
   });
 }
+
+test('the old Canada parks map redirects to the national parks map, keeping deep links', async () => {
+  const html = await (await fetch(`${BASE}/canada-parks/`)).text();
+  assert.match(html, /location\.replace\('\.\.\/national-parks\/' \+ location\.hash\)/);
+  assert.match(html, /http-equiv="refresh" content="0; url=\.\.\/national-parks\/"/);
+});
 
 test('404 and path traversal are handled', async () => {
   assert.equal((await fetch(`${BASE}/nope.txt`)).status, 404);

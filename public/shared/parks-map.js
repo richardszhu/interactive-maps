@@ -1,8 +1,9 @@
 /*
- * parks-map – a country's national parks on one map: boundaries, colour groups (national parks,
- * monuments, marine areas, …), details, filters and a checklist of the parks you have visited.
- * Each country's page (national-parks/, canada-parks/) calls parksMap() with its own settings and
- * data files (see scripts/<map>/build-data.mjs for the format).
+ * parks-map – national parks of one or more countries on one map: boundaries, colour groups per
+ * country (national parks, monuments, marine areas, …), details, filters and a checklist of the
+ * parks you have visited. Each country's data is a folder built by its own script
+ * (scripts/national-parks/build-data.mjs for the U.S., scripts/canada-parks/build-data.mjs for
+ * Canada); the page lists the folders in cfg.countries.
  */
 import {
   $, esc, highlight, norm, createMap, inBounds, distanceKm, loadJSON, showLoadError,
@@ -15,19 +16,22 @@ const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wi
 
 /**
  * @param {object} cfg
- * @param {string} cfg.name            the map's name, for the page title ("U.S. National Parks")
+ * @param {string} cfg.name            the map's name, for the page title ("National Parks")
+ * @param {string[]} cfg.countries     data folders, one per country ("data/us/"); each holds parks.json
+ *                                     and the boundary files its meta.files names
  * @param {string} cfg.storageKey      localStorage key of the visited checklist
+ * @param {string[]} [cfg.oldStorageKeys] earlier checklists to fold into it (from retired maps)
  * @param {Array}  cfg.jumps           [[label, [[s, w], [n, e]]], …] quick-jump buttons; the first is the start view
- * @param {string} cfg.officialLabel   link text for each park's official page ("nps.gov")
- * @param {string} cfg.boundarySource  where the boundaries come from, for the details panel
- * @param {string} [cfg.otherBoundaries] a second boundary file, loaded when a category other than
- *                                     'park' is first shown
- * @param {(meta, parks, visited) => string} cfg.stats  the line under the title
+ * @param {(state, visited) => string} cfg.stats  the line under the title
+ *
+ * Each country's meta gives its code, name, categories (ids unique across countries; `main` for
+ * its national parks, `lazy` for those whose boundaries are in meta.files.other, loaded the first
+ * time they are shown), visitorsLabel, officialLabel and boundarySource.
  */
 export function parksMap(cfg) {
   const TITLE = document.title;
   const state = {
-    meta: null,
+    countries: new Map(), // code -> meta (+ dir)
     parks: [],
     byId: new Map(),
     cats: new Map(), // id -> { label, color, on }
@@ -38,7 +42,7 @@ export function parksMap(cfg) {
     selectedId: null,
     filters: { q: '', cats: new Set(), visit: new Set(['todo', 'visited']), region: '', whs: false, biosphere: false, inView: false },
     sort: 'name',
-    otherLoaded: !cfg.otherBoundaries,
+    otherLoaded: new Set(), // country codes whose "other" boundaries were requested
   };
 
   const el = {
@@ -55,20 +59,34 @@ export function parksMap(cfg) {
   };
 
   // ---------------------------------------------------------------- visited checklist (kept in this browser)
-  function loadVisited() {
+  function readList(key) {
     try {
-      return new Set(JSON.parse(localStorage.getItem(cfg.storageKey) || '[]'));
+      return JSON.parse(localStorage.getItem(key) || '[]');
     } catch {
-      return new Set();
+      return [];
     }
+  }
+  function loadVisited() {
+    const visited = new Set(readList(cfg.storageKey));
+    // fold in the checklists of maps this one replaced, once
+    const old = (cfg.oldStorageKeys || []).filter((k) => localStorage.getItem(k) != null);
+    if (old.length) {
+      for (const k of old) readList(k).forEach((id) => visited.add(id));
+      saveVisited(visited);
+      old.forEach((k) => localStorage.removeItem(k));
+    }
+    return visited;
+  }
+  function saveVisited(visited) {
+    try {
+      localStorage.setItem(cfg.storageKey, JSON.stringify([...visited].sort()));
+    } catch {}
   }
 
   function toggleVisited(id) {
     if (state.visited.has(id)) state.visited.delete(id);
     else state.visited.add(id);
-    try {
-      localStorage.setItem(cfg.storageKey, JSON.stringify([...state.visited].sort()));
-    } catch {}
+    saveVisited(state.visited);
     refreshPark(id);
     updateCounts();
     applyFilters();
@@ -87,7 +105,8 @@ export function parksMap(cfg) {
   const isVisited = (p) => state.visited.has(p.id);
   const catColor = (p) => state.cats.get(p.category)?.color ?? '#666';
   const colorOf = (p) => (isVisited(p) ? VISITED : catColor(p));
-  const isMain = (p) => p.category === state.meta.categories[0].id; // national parks: bigger pins
+  const isMain = (p) => !!state.cats.get(p.category)?.main; // national parks: bigger pins
+  const countryOf = (p) => state.countries.get(p.country);
 
   // ---------------------------------------------------------------- map
   const { map, basemaps } = createMap('map', { basemap: cfg.basemap || 'Terrain', darkBasemap: 'Dark streets' });
@@ -97,7 +116,7 @@ export function parksMap(cfg) {
   const boundaryLayer = L.layerGroup().addTo(map);
   const markerLayer = L.layerGroup().addTo(map);
   L.control
-    .layers(basemaps, { Markers: markerLayer, Boundaries: boundaryLayer, ...(cfg.preserves ? { 'National preserves': preserveLayer } : {}) }, { position: 'topright', collapsed: true })
+    .layers(basemaps, { Markers: markerLayer, Boundaries: boundaryLayer, 'National preserves': preserveLayer }, { position: 'topright', collapsed: true })
     .addTo(map);
 
   if (cfg.jumps.length > 1) {
@@ -144,39 +163,50 @@ export function parksMap(cfg) {
   // ---------------------------------------------------------------- data
   async function load() {
     try {
-      const { meta, parks } = await loadJSON('data/parks.json');
-      initParks(parks, meta);
+      const data = await Promise.all(cfg.countries.map((dir) => loadJSON(`${dir}parks.json`).then((d) => ({ ...d, dir }))));
+      initParks(data);
       el.loading.hidden = true;
       router.route();
-      addBoundaries(await loadJSON('data/boundaries.json'));
-      if (needsOther()) loadOther();
+      await Promise.all(data.map(({ meta, dir }) => loadJSON(`${dir}${meta.files.boundaries}`).then(addBoundaries)));
+      loadOther();
     } catch (err) {
       showLoadError(el.loading, err);
     }
   }
 
-  /** Every category but the first (national parks) has its boundaries in a second file. */
-  const needsOther = () =>
-    !state.otherLoaded && ([...state.filters.cats].some((c) => c !== 'park') || (state.selectedId && state.byId.get(state.selectedId).category !== 'park'));
-  async function loadOther() {
-    state.otherLoaded = true;
-    try {
-      addBoundaries(await loadJSON(cfg.otherBoundaries));
-    } catch (err) {
-      console.error(err);
-      state.otherLoaded = false;
+  /** Load a country's second boundary file the first time one of its "lazy" categories is shown or selected. */
+  function loadOther() {
+    const sel = state.selectedId && state.byId.get(state.selectedId);
+    for (const [code, meta] of state.countries) {
+      if (!meta.files.other || state.otherLoaded.has(code)) continue;
+      const wanted = meta.categories.some((c) => c.lazy && (state.filters.cats.has(c.id) || sel?.category === c.id));
+      if (!wanted) continue;
+      state.otherLoaded.add(code);
+      loadJSON(`${meta.dir}${meta.files.other}`).then(addBoundaries, (err) => {
+        console.error(err);
+        state.otherLoaded.delete(code);
+      });
     }
   }
 
-  function initParks(parks, meta) {
-    state.meta = meta;
-    state.parks = parks;
-    for (const c of meta.categories) state.cats.set(c.id, c);
-    state.filters.cats = new Set(meta.categories.filter((c) => c.on).map((c) => c.id));
-    [...parks].filter((p) => p.visitors).sort((a, b) => b.visitors - a.visitors).forEach((p, i) => (p._rank = i + 1));
+  function initParks(data) {
+    for (const { meta, parks, dir } of data) {
+      state.countries.set(meta.code, { ...meta, dir });
+      for (const c of meta.categories) state.cats.set(c.id, { ...c, country: meta.code });
+      for (const p of parks) p.country = meta.code;
+      // visitor rank within the country (the years differ between countries)
+      parks.filter((p) => p.visitors).sort((a, b) => b.visitors - a.visitors).forEach((p, i) => (p._rank = i + 1));
+      state.parks.push(...parks);
+    }
+    const parks = state.parks;
+    // names shared by two parks ("Glacier" in Montana and in British Columbia) get their state in short lists
+    const names = new Map();
+    parks.forEach((p) => names.set(p.name, (names.get(p.name) || 0) + 1));
+    parks.forEach((p) => (p._label = names.get(p.name) > 1 ? `${p.name} (${p.states[0]})` : p.name));
+    state.filters.cats = new Set([...state.cats.values()].filter((c) => c.on).map((c) => c.id));
     for (const p of parks) {
       p._sortName = norm(p.name).trim();
-      p._search = norm(`${p.name} ${p.fullName} ${p.type} ${p.states.join(' ')} ${p.region || ''} ${p.id}`);
+      p._search = norm(`${p.name} ${p.fullName} ${p.type} ${p.states.join(' ')} ${p.region || ''} ${countryOf(p).country} ${p.id}`);
       state.byId.set(p.id, p);
       const m = L.marker([p.lat, p.lon], { icon: pinIcon(p), riseOnHover: true, keyboard: false, zIndexOffset: isMain(p) ? 1000 : 0 });
       m.bindTooltip(tooltipHtml(p), { className: 'site-tip', direction: 'top', offset: [0, -9] });
@@ -184,22 +214,42 @@ export function parksMap(cfg) {
       state.markers.set(p.id, m);
     }
 
-    // category chips (only when there is more than one category)
-    if (meta.categories.length > 1) {
-      el.catChips.innerHTML = meta.categories
-        .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}"${c.on ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
-        .join('');
-      chipGroup('cat', (cats) => {
-        state.filters.cats = cats;
-        if (needsOther()) loadOther();
-        applyFilters();
-      });
-    } else el.catChips.remove();
+    // category chips, a group per country; the country's name toggles its whole group
+    const many = state.countries.size > 1;
+    el.catChips.innerHTML = [...state.countries.values()]
+      .map((meta) => `<div class="cat-group" role="group" aria-label="${esc(meta.country)}">`
+        + (many ? `<button type="button" class="cat-country" data-country="${meta.code}" title="Show or hide all of ${esc(meta.country)}">${esc(meta.country)}</button>` : '')
+        + meta.categories
+          .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}"${c.on ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
+          .join('')
+        + '</div>')
+      .join('');
+    const readCats = () => new Set([...el.catChips.querySelectorAll('input[name="cat"]:checked')].map((c) => c.value));
+    const catsChanged = () => {
+      state.filters.cats = readCats();
+      loadOther();
+      applyFilters();
+    };
+    el.catChips.addEventListener('change', catsChanged);
+    el.catChips.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-country]');
+      if (!b) return;
+      const inputs = [...b.parentElement.querySelectorAll('input[name="cat"]')];
+      const on = !inputs.every((c) => c.checked); // show all of it, or hide it if all is on already
+      inputs.forEach((c) => (c.checked = on));
+      catsChanged();
+    });
 
-    const regionCounts = new Map();
-    parks.forEach((p) => p.states.forEach((s) => regionCounts.set(s, (regionCounts.get(s) || 0) + 1)));
-    el.region.append(...[...regionCounts.keys()].filter((s) => s !== '—').sort().map((s) => new Option(`${s} (${regionCounts.get(s)})`, s)));
-    if (meta.generated) $('#generated').textContent = ` · updated ${meta.generated.slice(0, 10)}`;
+    // the region list, grouped by country
+    for (const meta of state.countries.values()) {
+      const counts = new Map();
+      parks.filter((p) => p.country === meta.code).forEach((p) => p.states.forEach((s) => counts.set(s, (counts.get(s) || 0) + 1)));
+      const group = many ? Object.assign(document.createElement('optgroup'), { label: meta.country }) : el.region;
+      group.append(...[...counts.keys()].filter((s) => s !== '—').sort().map((s) => new Option(`${s} (${counts.get(s)})`, s)));
+      if (many) el.region.append(group);
+    }
+    const generated = [...state.countries.values()].map((m) => m.generated).sort()[0];
+    if (generated) $('#generated').textContent = ` · updated ${generated.slice(0, 10)}`;
     updateCounts();
     applyFilters();
   }
@@ -233,7 +283,7 @@ export function parksMap(cfg) {
     const v = state.parks.filter(isVisited).length;
     $('[data-count="visited"]').textContent = v;
     $('[data-count="todo"]').textContent = state.parks.length - v;
-    el.stats.textContent = cfg.stats(state.meta, state.parks, state.parks.filter(isVisited));
+    el.stats.textContent = cfg.stats(state, state.parks.filter(isVisited));
   }
 
   // ---------------------------------------------------------------- filtering
@@ -355,7 +405,7 @@ export function parksMap(cfg) {
       restyleShapes(prev, false);
       state.markers.get(prev).setIcon(pinIcon(state.byId.get(prev)));
     }
-    if (needsOther()) loadOther();
+    loadOther();
     if (prev !== id) applyFilters(); // keeps the park on the map even if the filters hide it
     state.markers.get(id).setIcon(pinIcon(p, true));
     restyleShapes(id, true);
@@ -403,7 +453,8 @@ export function parksMap(cfg) {
     const img = p.image
       ? `<img class="d-hero" src="${IMAGE_URL(p.image)}" alt="${esc(p.fullName)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">`
       : '';
-    const rank = p._rank ? ` <small>#${p._rank}</small>` : '';
+    const meta = countryOf(p);
+    const rank = p._rank ? ` <small title="among ${esc(meta.country)}'s parks">#${p._rank}</small>` : '';
     el.detail.innerHTML = `
       ${img}
       <div class="d-body">
@@ -414,29 +465,29 @@ export function parksMap(cfg) {
           ${p.preserve ? '<span class="tag plain">With national preserve</span>' : ''}
         </div>
         <h2>${esc(p.fullName)}</h2>
-        <div class="d-states">${esc(p.states.join(', '))}${p.region ? ` · ${esc(p.region)}` : ''}</div>
+        <div class="d-states">${esc(p.states.join(', '))}${state.countries.size > 1 ? `, ${esc(meta.country)}` : ''}${p.region ? ` · ${esc(p.region)}` : ''}</div>
         <dl class="d-facts">
           <div><dt>Established</dt><dd>${p.established ? fmtDate(p.established) : '—'}</dd></div>
           <div><dt>Area</dt><dd>${p.areaKm2 ? fmtArea(p.areaKm2) : '—'}</dd></div>
-          <div><dt>${esc(state.meta.visitorsLabel)}</dt><dd>${p.visitors ? `${fmtVisitors(p.visitors)}${rank}` : '—'}</dd></div>
+          <div><dt>${esc(meta.visitorsLabel)}</dt><dd>${p.visitors ? `${fmtVisitors(p.visitors)}${rank}` : '—'}</dd></div>
         </dl>
         <button type="button" class="visit-btn${v ? ' on' : ''}" data-act="visit" aria-pressed="${v}">
           <span class="box">✓</span>${v ? 'Visited' : 'Mark as visited'}
         </button>
         <div class="d-actions">
-          <a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(cfg.officialLabel)} ↗</a>
+          <a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(meta.officialLabel)} ↗</a>
           ${p.wiki ? `<a class="btn" href="${WIKI_URL(p)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ''}
           <button class="btn" type="button" data-act="zoom">Zoom to park</button>
           <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.fullName)}" target="_blank" rel="noopener">Google Maps ↗</a>
         </div>
         <p class="d-desc">${esc(p.desc || 'No description available.')}</p>
         <div class="d-note">
-          Boundary: ${esc(cfg.boundarySource)}.${p.preserve ? ` The dashed area is ${esc(p.preserve)}, which adjoins the park (hunting is allowed there, and it is not counted in the park's area).` : ''}
+          Boundary: ${esc(meta.boundarySource)}.${p.preserve ? ` The dashed area is ${esc(p.preserve)}, which adjoins the park (hunting is allowed there, and it is not counted in the park's area).` : ''}
           Description: Wikipedia.
         </div>
         <div class="d-nearby">
           <h3>Nearest</h3>
-          <ul>${nearbyParks(p).map(([a, km]) => `<li data-id="${a.id}" style="--c:${colorOf(a)}"><span class="dot"></span><b>${esc(a.name)}</b><em>${fmtKm(km)}</em></li>`).join('')}</ul>
+          <ul>${nearbyParks(p).map(([a, km]) => `<li data-id="${a.id}" style="--c:${colorOf(a)}"><span class="dot"></span><b>${esc(a._label)}</b><em>${fmtKm(km)}</em></li>`).join('')}</ul>
         </div>
       </div>`;
     sidebar.showDetail(true);
@@ -497,7 +548,7 @@ export function parksMap(cfg) {
     state.filters.visit = resetVisit();
     // back to the categories on show at first
     document.querySelectorAll('input[name="cat"]').forEach((c) => (c.checked = !!state.cats.get(c.value)?.on));
-    state.filters.cats = new Set(state.meta.categories.filter((c) => c.on).map((c) => c.id));
+    state.filters.cats = new Set([...state.cats.values()].filter((c) => c.on).map((c) => c.id));
     sidebar.clearSearch();
     el.region.value = '';
     el.whs.checked = el.biosphere.checked = false;
