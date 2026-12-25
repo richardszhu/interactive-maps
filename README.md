@@ -10,7 +10,7 @@ Explorable maps built on open data, sharing one map toolkit.
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
 | [U.S. National Parks](#us-national-parks): every national park and NPS site, with its boundary | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
 | [National Parks of Canada](#national-parks-of-canada): every Canadian national park | [/canada-parks/](https://richardszhu.github.io/interactive-maps/canada-parks/) |
-| [Sculpture Series](#sculpture-series): every cast of Sphere Within Sphere and Maman | [/sculpture-series/](https://richardszhu.github.io/interactive-maps/sculpture-series/) |
+| [Sculpture Series](#sculpture-series): every cast of Rodin's Thinker, Burghers and Gates, Sphere Within Sphere and Maman | [/sculpture-series/](https://richardszhu.github.io/interactive-maps/sculpture-series/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -211,9 +211,9 @@ Island, Mealy Mountains, Pituamkek), so the boundaries come from the WDPA instea
 
 ## Sculpture Series
 
-Every known cast or version of famous **sculpture series**, on one world map: Arnaldo Pomodoro's
-*Sphere Within Sphere* (and his related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise
-Bourgeois's *Maman*.
+Every known cast or version of famous **sculpture series**, on one world map: Rodin's *The Thinker*,
+*The Burghers of Calais* and *The Gates of Hell*, Arnaldo Pomodoro's *Sphere Within Sphere* (and his
+related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise Bourgeois's *Maman*.
 
 ![Every cast of Sphere Within Sphere and Maman on a world map](public/shared/thumbs/sculpture-series.jpg)
 
@@ -236,6 +236,9 @@ each photo exists on Wikimedia Commons) and writes `public/sculpture-series/data
 | Series | What counts | Sources |
 | --- | --- | --- |
 | *Sphere Within Sphere* (Pomodoro) | spheres in public places and collections | museum collection records, the Fondazione Arnaldo Pomodoro's pages and its [works-in-the-world map](https://www.fondazionearnaldopomodoro.it/la-fondazione/arnaldo-pomodoro/arnaldo-pomodoro-opere-nel-mondo/) (for coordinates), [Wikipedia](https://en.wikipedia.org/wiki/Sphere_Within_Sphere), news of installations and sales |
+| *The Thinker* (Rodin) | the authorised monumental bronzes: cast in Rodin's lifetime, or for the Musée Rodin afterwards (numbered up to 12) | T. Beentjes, [*Casting Rodin's Thinker*](https://pure.uva.nl/ws/files/32106115/8.pdf) (2019, census of the casts), H. de Roos's RODIN-WEB lists (via the Wayback Machine), the holding museums |
+| *The Burghers of Calais* (Rodin) | the 12 full-size bronzes | [Wikipedia](https://en.wikipedia.org/wiki/The_Burghers_of_Calais), the Musée Rodin, the holding museums |
+| *The Gates of Hell* (Rodin) | the bronze casts (an edition of 8) | [Wikipedia](https://en.wikipedia.org/wiki/The_Gates_of_Hell), the holding museums' records |
 | *Maman* (Bourgeois) | the steel original and the six bronzes | [Tate](https://www.tate.org.uk/press/press-releases/tate-acquires-louise-bourgeoiss-giant-spider-maman), [Wikipedia](https://en.wikipedia.org/wiki/Maman_(sculpture)), the holding museums |
 
 The foundation's catalogue raisonné would settle the sphere list, but it is behind a login and may not
@@ -275,7 +278,9 @@ public/
                            details, visited checklist; each page calls parksMap() with its settings
   national-parks/          index.html, app.js (settings), data/
   canada-parks/            index.html, app.js (settings), data/
-  sculpture-series/        index.html, app.js, styles.css, data/
+  shared/series-map.{js,css} maps of the items in a few series: colour by series, a status per item,
+                           sources, the rest of the series nearest first; each page calls seriesMap()
+  sculpture-series/        index.html, app.js (settings), data/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,

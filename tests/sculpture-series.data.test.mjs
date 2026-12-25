@@ -39,4 +39,10 @@ test('known casts are where they should be', () => {
   // Maman: the steel original and the edition of six bronzes
   assert.equal(works.filter((w) => w.series === 'maman').length, 7);
   assert.equal(byId.get('vatican').status, 'on-view');
+  // Rodin: 12 Burghers of Calais (the legal maximum), an edition of 8 Gates of Hell (7 that can be seen)
+  assert.equal(works.filter((w) => w.series === 'burghers').length, 12);
+  assert.ok(works.filter((w) => w.series === 'gates').length <= 8);
+  assert.ok(works.filter((w) => w.series === 'thinker').length >= 20);
+  near('burghers-calais', 50.952, 1.853);
+  near('thinker-paris-biron', 48.856, 2.316);
 });

@@ -9,7 +9,7 @@
   <script src="../shared/theme.js"></script>
   <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="../shared/map-kit.css">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../shared/series-map.css">
 </head>
 <body>
   <div id="app">
@@ -84,10 +84,7 @@
         <div class="legend-title">Legend</div>
         <div id="legend-series"></div>
         <div class="legend-sep"></div>
-        <div><span class="sw-status on-view"></span>On view</div>
-        <div><span class="sw-status collection"></span>In a collection, not on view</div>
-        <div><span class="sw-status restricted"></span>Private grounds</div>
-        <div><span class="sw-status unverified"></span>Unverified</div>
+        <div id="legend-status"></div>
       </div>
       <div id="loading" class="loading"><div class="spinner"></div>Loading sculptures…</div>
     </main>
