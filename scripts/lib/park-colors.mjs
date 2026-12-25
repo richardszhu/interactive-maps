@@ -6,5 +6,6 @@ export const COLORS = {
   monument: '#a0522d',
   historic: '#7b4fa8',
   preserve: '#7a8f1f',
+  scenic: '#c2388b', // China's national scenic areas
   other: '#6c757d', // parkways, trails, urban parks, …
 };

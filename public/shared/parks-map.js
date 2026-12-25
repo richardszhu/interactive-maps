@@ -3,7 +3,7 @@
  * country (national parks, monuments, marine areas, …), details and filters.
  * Each country's data is a folder built by its own script
  * (scripts/national-parks/build-data.mjs for the U.S., scripts/canada-parks/build-data.mjs for
- * Canada); the page lists the folders in cfg.countries.
+ * Canada, scripts/china-parks/build-data.mjs for China); the page lists the folders in cfg.countries.
  */
 import {
   $, esc, highlight, norm, createMap, inBounds, distanceKm, loadJSON, showLoadError,
@@ -11,7 +11,7 @@ import {
 } from './map-kit.js';
 
 const IMAGE_URL = (file, w = 800) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${w}`;
-const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wiki.replace(/ /g, '_'))}`;
+const WIKI_URL = (p) => `https://${p.wikiLang || 'en'}.wikipedia.org/wiki/${encodeURIComponent(p.wiki.replace(/ /g, '_'))}`;
 
 /**
  * @param {object} cfg
@@ -23,7 +23,9 @@ const WIKI_URL = (p) => `https://en.wikipedia.org/wiki/${encodeURIComponent(p.wi
  *
  * Each country's meta gives its code, name, categories (ids unique across countries; `main` for
  * its national parks, `lazy` for those whose boundaries are in meta.files.other, loaded the first
- * time they are shown), visitorsLabel, officialLabel and boundarySource.
+ * time they are shown), visitorsLabel (null if it has no figures), officialLabel and boundarySource.
+ * A park may have a `local` name (shown and searchable), a `boundaryNote` to show instead of the
+ * source, a `wikiLang` if its article isn't in English, and `ownDesc` if its description isn't Wikipedia's.
  */
 export function parksMap(cfg) {
   const TITLE = document.title;
@@ -156,7 +158,7 @@ export function parksMap(cfg) {
     state.filters.cats = new Set([...state.cats.values()].filter((c) => c.on).map((c) => c.id));
     for (const p of parks) {
       p._sortName = norm(p.name).trim();
-      p._search = norm(`${p.name} ${p.fullName} ${p.type} ${p.states.join(' ')} ${p.region || ''} ${countryOf(p).country} ${p.id}`);
+      p._search = norm(`${p.name} ${p.fullName} ${p.type} ${p.states.join(' ')} ${p.region || ''} ${p.local || ''} ${countryOf(p).country} ${p.id}`);
       state.byId.set(p.id, p);
       const m = L.marker([p.lat, p.lon], { icon: pinIcon(p), riseOnHover: true, keyboard: false, zIndexOffset: isMain(p) ? 1000 : 0 });
       m.bindTooltip(tooltipHtml(p), { className: 'site-tip', direction: 'top', offset: [0, -9] });
@@ -397,22 +399,22 @@ export function parksMap(cfg) {
           ${p.preserve ? '<span class="tag plain">With national preserve</span>' : ''}
         </div>
         <h2>${esc(p.fullName)}</h2>
-        <div class="d-states">${esc(p.states.join(', '))}${state.countries.size > 1 ? `, ${esc(meta.country)}` : ''}${p.region ? ` · ${esc(p.region)}` : ''}</div>
+        <div class="d-states">${p.local ? `<span lang="zh">${esc(p.local)}</span> · ` : ''}${esc(p.states.join(', '))}${state.countries.size > 1 ? `, ${esc(meta.country)}` : ''}${p.region ? ` · ${esc(p.region)}` : ''}</div>
         <dl class="d-facts">
           <div><dt>Established</dt><dd>${p.established ? fmtDate(p.established) : '—'}</dd></div>
-          <div><dt>Area</dt><dd>${p.areaKm2 ? fmtArea(p.areaKm2) : '—'}</dd></div>
-          <div><dt>${esc(meta.visitorsLabel)}</dt><dd>${p.visitors ? `${fmtVisitors(p.visitors)}${rank}` : '—'}</dd></div>
+          ${p.areaKm2 ? `<div><dt>Area</dt><dd>${fmtArea(p.areaKm2)}</dd></div>` : ''}
+          ${meta.visitorsLabel ? `<div><dt>${esc(meta.visitorsLabel)}</dt><dd>${p.visitors ? `${fmtVisitors(p.visitors)}${rank}` : '—'}</dd></div>` : ''}
         </dl>
         <div class="d-actions">
-          <a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(meta.officialLabel)} ↗</a>
-          ${p.wiki ? `<a class="btn" href="${WIKI_URL(p)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ''}
+          ${p.url ? `<a class="btn primary" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(meta.officialLabel)} ↗</a>` : ''}
+          ${p.wiki ? `<a class="btn" href="${WIKI_URL(p)}" target="_blank" rel="noopener">Wikipedia${p.wikiLang ? ` (${esc(p.wikiLang)})` : ''} ↗</a>` : ''}
           <button class="btn" type="button" data-act="zoom">Zoom to park</button>
-          <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.fullName)}" target="_blank" rel="noopener">Google Maps ↗</a>
+          <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.local || p.fullName)}" target="_blank" rel="noopener">Google Maps ↗</a>
         </div>
         <p class="d-desc">${esc(p.desc || 'No description available.')}</p>
         <div class="d-note">
-          Boundary: ${esc(meta.boundarySource)}.${p.preserve ? ` The dashed area is ${esc(p.preserve)}, which adjoins the park (hunting is allowed there, and it is not counted in the park's area).` : ''}
-          Description: Wikipedia.
+          ${p.boundaryNote ? esc(p.boundaryNote) : `Boundary: ${esc(meta.boundarySource)}.`}${p.preserve ? ` The dashed area is ${esc(p.preserve)}, which adjoins the park (hunting is allowed there, and it is not counted in the park's area).` : ''}
+          ${p.wiki && !p.wikiLang && !p.ownDesc ? 'Description: Wikipedia.' : ''}
         </div>
         <div class="d-nearby">
           <h3>Nearest</h3>
