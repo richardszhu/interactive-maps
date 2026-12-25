@@ -27,8 +27,8 @@ const ZH_API = 'https://zh.wikipedia.org/w/api.php';
 const DESIGNATION = 'https://www.forestry.gov.cn/c/www/xwdt/89848.jhtml'; // the 2021 announcement
 
 const CATEGORIES = [
-  { id: 'cn-park', label: 'National parks', color: COLORS.park, on: true, main: true },
-  { id: 'cn-scenic', label: 'Scenic areas', color: COLORS.scenic, on: true },
+  { id: 'cn-park', label: 'National parks', color: COLORS.park, main: true },
+  { id: 'cn-scenic', label: 'Scenic areas', color: COLORS.scenic },
 ];
 
 /** The day the State Council published each batch (the dataset has the eighth wrong). */

@@ -59,3 +59,8 @@ test('every national park has a boundary of the size its source should have, aro
     for (const [k, v] of [[0, p.lon], [1, p.lat]]) assert.ok(v > Math.min(...pts.map((c) => c[k])) && v < Math.max(...pts.map((c) => c[k])), `${p.id} marker is outside its boundary`);
   }
 });
+
+test('only the U.S. and Canadian national parks are shown at first', () => {
+  const on = ['us', 'ca', 'cn'].flatMap((c) => read(`national-parks/data/${c}/parks.json`).meta.categories.filter((k) => k.on).map((k) => k.id));
+  assert.deepEqual(on, ['park', 'ca-park']);
+});
