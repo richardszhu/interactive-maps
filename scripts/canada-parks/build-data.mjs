@@ -26,8 +26,8 @@ const WDPA = 'https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites
 /** The map's colour groups. On the map their ids get a "ca-" prefix, apart from the U.S. ones. */
 const CATEGORIES = [
   { id: 'park', label: 'National parks', color: COLORS.park, on: true, main: true },
-  { id: 'urban', label: 'Urban park', color: COLORS.other, on: true },
-  { id: 'marine', label: 'Marine conservation areas', color: COLORS.water, on: true },
+  { id: 'urban', label: 'Urban park', color: COLORS.other },
+  { id: 'marine', label: 'Marine conservation areas', color: COLORS.water },
 ];
 /** WDPA designations that each category's rows are matched against. */
 const DESIGNATIONS = {

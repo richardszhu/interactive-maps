@@ -22,7 +22,7 @@ const WIKI_URL = (p) => `https://${p.wikiLang || 'en'}.wikipedia.org/wiki/${enco
  * @param {(state) => string} cfg.stats  the line under the title
  *
  * Each country's meta gives its code, name, categories (ids unique across countries; `main` for
- * its national parks, `lazy` for those whose boundaries are in meta.files.other, loaded the first
+ * its national parks, `on` for those shown at first, `lazy` for those whose boundaries are in meta.files.other, loaded the first
  * time they are shown), visitorsLabel (null if it has no figures), officialLabel and boundarySource.
  * A park may have a `local` name (shown and searchable), a `boundaryNote` to show instead of the
  * source, a `wikiLang` if its article isn't in English, and `ownDesc` if its description isn't Wikipedia's.
@@ -55,6 +55,26 @@ export function parksMap(cfg) {
     loading: $('#loading'),
     activeFilterCount: $('#active-filter-count'),
   };
+
+  // ---------------------------------------------------------------- saved filters
+  // The filters and the sort order (not the search text) are remembered in localStorage. Categories
+  // are saved only where they differ from the default, so later changes to the defaults still arrive.
+  const STORE = 'parks-filters';
+  function saveFilters() {
+    const { cats, region, whs, biosphere, inView } = state.filters;
+    const changed = {};
+    for (const c of state.cats.values()) if (cats.has(c.id) !== !!c.on) changed[c.id] = cats.has(c.id);
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ cats: changed, region, whs, biosphere, inView, sort: state.sort }));
+    } catch {} // storage is off: the filters just aren't remembered
+  }
+  function savedFilters() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE)) || {};
+    } catch {
+      return {};
+    }
+  }
 
   const colorOf = (p) => state.cats.get(p.category)?.color ?? '#666';
   const isMain = (p) => !!state.cats.get(p.category)?.main; // national parks: bigger pins
@@ -155,7 +175,8 @@ export function parksMap(cfg) {
     const names = new Map();
     parks.forEach((p) => names.set(p.name, (names.get(p.name) || 0) + 1));
     parks.forEach((p) => (p._label = names.get(p.name) > 1 ? `${p.name} (${p.states[0]})` : p.name));
-    state.filters.cats = new Set([...state.cats.values()].filter((c) => c.on).map((c) => c.id));
+    const saved = savedFilters();
+    state.filters.cats = new Set([...state.cats.values()].filter((c) => saved.cats?.[c.id] ?? c.on).map((c) => c.id));
     for (const p of parks) {
       p._sortName = norm(p.name).trim();
       p._search = norm(`${p.name} ${p.fullName} ${p.type} ${p.states.join(' ')} ${p.region || ''} ${p.local || ''} ${countryOf(p).country} ${p.id}`);
@@ -172,7 +193,7 @@ export function parksMap(cfg) {
       .map((meta) => `<div class="cat-group" role="group" aria-label="${esc(meta.country)}">`
         + (many ? `<button type="button" class="cat-country" data-country="${meta.code}" title="Show or hide all of ${esc(meta.country)}">${esc(meta.country)}</button>` : '')
         + meta.categories
-          .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}" autocomplete="off"${c.on ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
+          .map((c) => `<label class="chip" style="--c:${c.color}"><input type="checkbox" name="cat" value="${c.id}" autocomplete="off"${state.filters.cats.has(c.id) ? ' checked' : ''}><span class="dot"></span>${esc(c.label)} <em>${meta.counts[c.id]}</em></label>`)
           .join('')
         + '</div>')
       .join('');
@@ -181,6 +202,7 @@ export function parksMap(cfg) {
       state.filters.cats = readCats();
       loadOther();
       applyFilters();
+      saveFilters();
     };
     el.catChips.addEventListener('change', catsChanged);
     el.catChips.addEventListener('click', (e) => {
@@ -203,7 +225,15 @@ export function parksMap(cfg) {
     const generated = [...state.countries.values()].map((m) => m.generated).sort()[0];
     if (generated) $('#generated').textContent = ` · updated ${generated.slice(0, 10)}`;
     el.stats.textContent = cfg.stats(state);
+
+    // the other saved filters; a value that no longer exists falls back to the default
+    if ([...el.region.options].some((o) => o.value === saved.region)) el.region.value = state.filters.region = saved.region;
+    if (Object.hasOwn(SORTS, saved.sort)) el.sort.value = state.sort = saved.sort;
+    for (const key of ['whs', 'biosphere', 'inView']) el[key].checked = state.filters[key] = saved[key] === true;
     applyFilters();
+    // don't open on an empty map when everything they show is elsewhere (only China, say)
+    const start = map.getBounds();
+    if (!state.filtered.some((p) => inBounds(start, p.lat, p.lon))) applyFilters({ fit: true });
   }
 
   function addBoundaries(geojson) {
@@ -453,21 +483,25 @@ export function parksMap(cfg) {
   el.region.addEventListener('change', () => {
     state.filters.region = el.region.value;
     applyFilters({ fit: true });
+    saveFilters();
   });
   for (const [input, key] of [[el.whs, 'whs'], [el.biosphere, 'biosphere']]) {
     input.addEventListener('change', () => {
       state.filters[key] = input.checked;
       applyFilters();
+      saveFilters();
     });
   }
   el.inView.addEventListener('change', () => {
     state.filters.inView = el.inView.checked;
     renderList();
+    saveFilters();
   });
   map.on('moveend', () => state.filters.inView && renderList());
   el.sort.addEventListener('change', () => {
     state.sort = el.sort.value;
     renderList();
+    saveFilters();
   });
   $('#reset-filters').addEventListener('click', () => {
     Object.assign(state.filters, { q: '', region: '', whs: false, biosphere: false });
@@ -478,6 +512,7 @@ export function parksMap(cfg) {
     el.region.value = '';
     el.whs.checked = el.biosphere.checked = false;
     applyFilters();
+    saveFilters();
   });
   $('#random').addEventListener('click', () => {
     const pool = state.filtered.length ? state.filtered : state.parks;

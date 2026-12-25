@@ -153,7 +153,8 @@ national scenic areas (国家级风景名胜区, like Huangshan and the Li River
 ### Features
 
 - **Each country keeps its own types**, as a group of chips under its name, but a type has the same
-  colour everywhere (`scripts/lib/park-colors.mjs`). U.S.: national parks (green, shown at first), monuments, historic sites, seashores / lakes / rivers, preserves, and
+  colour everywhere (`scripts/lib/park-colors.mjs`). At first only the U.S. and Canadian
+  national parks (green) are shown. U.S.: national parks, monuments, historic sites, seashores / lakes / rivers, preserves, and
   parkways / trails / other. Canada: national parks, the urban park, marine conservation areas.
   China: national parks, scenic areas. Clicking a country's name shows all of its types (or hides them). The boundaries of the U.S. non-park
   sites load the first time you show them.
@@ -166,7 +167,8 @@ national scenic areas (国家级风景名胜区, like Huangshan and the Li River
   their Chinese name.
 - **Quick jumps** to the U.S. & southern Canada, Alaska & Yukon, the Arctic, Hawaii, the Caribbean, American Samoa, China and Guam.
 - **Filters**: type, state or province, World Heritage Sites, Biosphere Reserves. Sort by name,
-  most / least visited, largest, oldest, newest or state.
+  most / least visited, largest, oldest, newest or state. The filters and sort order (not the search) are
+  remembered in the browser (`localStorage`); "Reset all filters" goes back to the default ones.
 - 🎲 random site, deep links (`national-parks/#park=yell` opens Yellowstone, `#park=banff` Banff).
 
 ### Data
