@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture Series – every building of famous architects and famous kinds, on one map</title>
+  <meta name="description" content="Interactive map of every building by Frank Lloyd Wright, Le Corbusier, Gaudí, Gehry, Hadid and others, every building over 350 m, every Olympic stadium and World Cup final stadium, Moscow's Seven Sisters, Norway's stave churches, World's Fair landmarks, Roman amphitheatres and theatres, and Egyptian pyramids.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏛️%3C/text%3E%3C/svg%3E">
+  <script src="../shared/theme.js"></script>
+  <link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="../shared/map-kit.css">
+  <link rel="stylesheet" href="../shared/series-map.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" aria-label="Explore architecture series">
+      <header class="brand">
+        <div class="brand-row">
+          <div>
+            <a class="home-link" href="../">← All maps</a>
+            <h1>Architecture Series</h1>
+            <p class="subtitle" id="stats">Loading buildings…</p>
+          </div>
+          <div class="brand-tools">
+            <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle dark mode">🌙</button>
+            <button id="sidebar-toggle" class="icon-btn mobile-only" aria-label="Hide panel" title="Hide panel">▾</button>
+          </div>
+        </div>
+        <div class="search-wrap">
+          <input id="search" type="search" placeholder="Search buildings, cities, architects…  ( / )" autocomplete="off" aria-label="Search buildings">
+        </div>
+      </header>
+
+      <section id="list-view">
+        <div class="filters">
+          <div id="series-chips" class="chips" role="group" aria-label="Series"></div>
+          <div id="status-chips" class="chips" role="group" aria-label="Still standing?"></div>
+
+          <details id="more-filters">
+            <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
+            <div class="filter-grid">
+              <label>Country
+                <select id="country"><option value="">All countries</option></select>
+              </label>
+              <label class="check"><input type="checkbox" id="outdoor"> Only <b>outdoors</b></label>
+              <button id="reset-filters" class="link-btn" type="button">Reset all filters</button>
+            </div>
+          </details>
+        </div>
+
+        <div class="list-toolbar">
+          <span id="result-count" aria-live="polite"></span>
+          <div class="list-tools">
+            <label class="check small" title="Only list buildings visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
+            <select id="sort" aria-label="Sort">
+              <option value="country">Country</option>
+              <option value="name">A–Z</option>
+              <option value="oldest">Oldest</option>
+              <option value="series">Series</option>
+            </select>
+            <button id="random" class="icon-btn" title="Surprise me: random building" aria-label="Random building">🎲</button>
+          </div>
+        </div>
+        <ul id="results" class="results" role="list"></ul>
+      </section>
+
+      <section id="detail-view" hidden>
+        <button id="back" class="link-btn back-btn" type="button">← Back to list</button>
+        <article id="detail"></article>
+      </section>
+
+      <footer class="credits">
+        Compiled from Wikipedia’s lists (the architects’ works, the tallest buildings, the Roman and Egyptian sites), Wikidata and the articles they cite; every entry lists its sources.
+        Photos: Wikimedia Commons.
+        <span id="generated"></span>
+        <div class="made-by">Made by <a href="https://github.com/richardszhu" target="_blank" rel="noopener">Richard Zhu</a></div>
+      </footer>
+    </aside>
+
+    <main id="map-wrap">
+      <div id="map" role="application" aria-label="Map of architecture series"></div>
+      <button id="sidebar-open" class="map-btn mobile-only" hidden>☰ Buildings</button>
+      <div id="legend" class="legend">
+        <div class="legend-title">Legend</div>
+        <div id="legend-series"></div>
+        <div class="legend-sep"></div>
+        <div id="legend-status"></div>
+      </div>
+      <div id="loading" class="loading"><div class="spinner"></div>Loading buildings…</div>
+    </main>
+  </div>
+
+  <script src="../vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

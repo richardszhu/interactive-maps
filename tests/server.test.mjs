@@ -13,6 +13,7 @@ const MAPS = {
   'national-parks': { title: /National Parks/, data: ['parks.json', 'boundaries.json', 'boundaries-other.json'] },
   'canada-parks': { title: /National Parks of Canada/, data: ['parks.json', 'boundaries.json'] },
   'sculpture-series': { title: /Sculpture Series/, data: ['works.json'] },
+  'architecture-series': { title: /Architecture Series/, data: ['works.json'] },
 };
 let server;
 
