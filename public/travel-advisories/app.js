@@ -327,6 +327,9 @@ function areasHtml(a) {
   return `
     <div class="d-areas">
       <h3>Areas with their own level</h3>
+      ${a.areas?.length && a.updated > a.areasAsOf
+        ? `<div class="d-area-stale">The areas drawn on the map are from the ${fmtDate(a.areasAsOf)} advisory and may be out of date: check the full advisory.</div>`
+        : ''}
       ${groups.map(([l, statements, extra]) => `
         <div class="d-area-group l${l}" style="--c:${COLORS[l]}">
           <div class="d-area-head"><b>${l}</b>${esc(LEVEL_TEXT[l])}</div>

@@ -78,10 +78,23 @@ const RISKS = [
   ['landmines', /landmine|unexploded/],
 ];
 
-async function get(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'interactive-maps data build' } });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res;
+/** Fetches a URL, retrying network errors, rate limits and server errors. */
+async function get(url, tries = 7) {
+  for (let i = 1; ; i++) {
+    let error;
+    let retry = true;
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'interactive-maps data build' }, signal: AbortSignal.timeout(60_000) });
+      if (res.ok) return res;
+      error = new Error(`${url}: HTTP ${res.status}`);
+      retry = res.status === 429 || res.status >= 500;
+    } catch (err) {
+      error = new Error(`${url}: ${err.message}`, { cause: err });
+    }
+    if (!retry || i >= tries) throw error;
+    console.warn(`    ${error.message}, retrying…`);
+    await new Promise((r) => setTimeout(r, 4000 * i));
+  }
 }
 
 const decode = (s) =>
@@ -308,7 +321,9 @@ function areaFeatures(a, cfg, admin1) {
     return hits[0];
   };
   if (a.updated && a.updated > cfg.asOf) {
-    console.warn(`    ⚠ ${a.name}: advisory updated ${a.updated}, areas.mjs is as of ${cfg.asOf}: check its areas, then bump asOf`);
+    const msg = `${a.name}: advisory updated ${a.updated}, areas.mjs is as of ${cfg.asOf}: check its areas, then bump asOf`;
+    // on GitHub Actions, an annotation on the run's summary page
+    console.warn(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `    ⚠ ${msg}`);
   }
 
   const byName = new Map();
@@ -358,6 +373,8 @@ function linkStatements(a) {
 async function main() {
   console.log('1/3 Fetching Travel Advisories from travel.state.gov…');
   const advisories = parseFeed(await (await get(FEED)).text());
+  // the feed is newest first: a fixed order keeps the files from changing when only the order does
+  advisories.sort((a, b) => a.name.localeCompare(b.name));
   console.log(`    ${advisories.length} advisories`);
   // area levels from the full advisory page, where the saved copy is of the current advisory
   const pages = await readFile(AREA_PAGES, 'utf8').then((t) => JSON.parse(t).pages, () => ({}));
@@ -450,7 +467,6 @@ async function main() {
   // areas go on top of the countries
   features.push(...areaShapes);
 
-  advisories.sort((a, b) => a.name.localeCompare(b.name));
   const counts = { advisories: advisories.length };
   for (const l of [1, 2, 3, 4]) counts[`level${l}`] = advisories.filter((a) => a.level === l).length;
   const meta = {
@@ -458,9 +474,18 @@ async function main() {
     sources: { advisories: FEED, polygons: NATURAL_EARTH },
     counts,
   };
+  const data = { meta, advisories: advisories.map(({ code, ...a }) => a) };
+  const shapes = JSON.stringify({ type: 'FeatureCollection', features });
   await mkdir(OUT, { recursive: true });
-  await writeFile(join(OUT, 'advisories.json'), JSON.stringify({ meta, advisories: advisories.map(({ code, ...a }) => a) }));
-  await writeFile(join(OUT, 'shapes.json'), JSON.stringify({ type: 'FeatureCollection', features }));
+  // nothing new: keep the old date, so the files don't change
+  const old = await readFile(join(OUT, 'advisories.json'), 'utf8').then(JSON.parse, () => null);
+  const oldShapes = await readFile(join(OUT, 'shapes.json'), 'utf8').catch(() => null);
+  if (old?.meta && shapes === oldShapes && JSON.stringify({ ...data, meta: { ...meta, generated: old.meta.generated } }) === JSON.stringify(old)) {
+    meta.generated = old.meta.generated;
+    console.log('    no changes since the last build');
+  }
+  await writeFile(join(OUT, 'advisories.json'), JSON.stringify(data));
+  await writeFile(join(OUT, 'shapes.json'), shapes);
   console.log(JSON.stringify(counts, null, 2));
   console.log(`Wrote ${OUT}/advisories.json and shapes.json`);
 }
