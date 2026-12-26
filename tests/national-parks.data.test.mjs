@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const read = (f) => JSON.parse(readFileSync(new URL(`../public/national-parks/data/${f}`, import.meta.url)));
+const read = (f) => JSON.parse(readFileSync(new URL(`../public/national-parks/data/us/${f}`, import.meta.url)));
 const { meta, parks } = read('parks.json');
 const main = read('boundaries.json');
 const other = read('boundaries-other.json');

@@ -2,15 +2,16 @@
   "name": "interactive-maps",
   "version": "1.0.0",
   "private": true,
-  "description": "Interactive maps: every UNESCO World Heritage site, U.S. State Department travel advisory levels, and every national park in the U.S. and Canada, and every cast of famous sculpture series.",
+  "description": "Interactive maps: every UNESCO World Heritage site, U.S. State Department travel advisory levels, and every national park in the U.S., Canada and China, and every cast of famous sculpture series.",
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "build-data": "npm run build-data:heritage && npm run build-data:advisories && npm run build-data:parks && npm run build-data:canada && npm run build-data:sculptures",
+    "build-data": "npm run build-data:heritage && npm run build-data:advisories && npm run build-data:parks && npm run build-data:canada && npm run build-data:china && npm run build-data:sculptures",
     "build-data:heritage": "node scripts/world-heritage/build-data.mjs",
     "build-data:advisories": "node scripts/travel-advisories/build-data.mjs",
     "build-data:parks": "node scripts/national-parks/build-data.mjs",
     "build-data:canada": "node scripts/canada-parks/build-data.mjs",
+    "build-data:china": "node scripts/china-parks/build-data.mjs",
     "build-data:sculptures": "node scripts/sculpture-series/build-data.mjs",
     "fetch-area-pages:advisories": "node scripts/travel-advisories/fetch-area-pages.mjs",
     "vendor": "node scripts/vendor.mjs",
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3"
+    "leaflet.markercluster": "^1.5.3",
+    "polygon-clipping": "^0.15.7"
   }
 }

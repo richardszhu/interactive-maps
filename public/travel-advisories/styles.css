@@ -58,6 +58,7 @@
 .area-chip:hover { background: var(--soft); }
 .area-chip.active { background: var(--c); color: #fff; }
 .d-area-group.l2 .area-chip.active, .d-area-group.l2 .d-area-head b { color: #1d2433; }
+.d-area-stale { font-size: 12px; line-height: 1.45; color: var(--ink); background: var(--soft); border-left: 3px solid #e67e22; padding: 5px 9px; margin-bottom: 6px; }
 .d-area-src { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .risk-tag { background: var(--soft); color: var(--ink); font-weight: 500; }
 

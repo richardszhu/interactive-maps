@@ -12,13 +12,13 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-/** Accent-folded, lower-cased, punctuation collapsed to spaces: used for search. */
+/** Accent-folded, lower-cased, punctuation collapsed to spaces (Chinese characters are kept): used for search. */
 export function norm(s) {
   return String(s || '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ');
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ');
 }
 
 /** Escape `text` and wrap the parts matching the (normalised) query terms in <mark>. */
@@ -373,14 +373,45 @@ export function hashRoute(key, onRoute) {
 // ------------------------------------------------------------------ filter chips
 /**
  * Toggle chips (`<label class="chip" style="--c:…"><input type=checkbox name=… value=…>`): calls
- * `onChange(Set of checked values)`. Returns a function that re-checks every chip.
+ * `onChange(Set of checked values)`. Returns a function that re-checks every chip, or only those
+ * not in the `off` list it is given, and returns the checked values.
  */
 export function chipGroup(name, onChange) {
   const inputs = [...document.querySelectorAll(`input[name="${name}"]`)];
   const read = () => new Set(inputs.filter((c) => c.checked).map((c) => c.value));
   inputs.forEach((cb) => cb.addEventListener('change', () => onChange(read())));
-  return () => {
-    inputs.forEach((c) => (c.checked = true));
+  return (off = []) => {
+    inputs.forEach((c) => (c.checked = !off.includes(c.value)));
     return read();
   };
+}
+
+// ------------------------------------------------------------------ saved filters
+/**
+ * A map's filters and sort order, remembered in localStorage under `key`. Save only what differs
+ * from the defaults, or in a way that new options still get theirs, so later data isn't hidden.
+ */
+export function savedFilters(key) {
+  return {
+    /** The saved object, or {} if there is none (or it is unreadable). */
+    read() {
+      try {
+        const v = JSON.parse(localStorage.getItem(key));
+        return v && typeof v === 'object' ? v : {};
+      } catch {
+        return {};
+      }
+    },
+    save(value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {} // storage is off: the filters just aren't remembered
+    },
+  };
+}
+
+/** Pick `value` in a <select> if it (still) has that option; returns the value now picked. */
+export function restoreSelect(select, value) {
+  if ([...select.options].some((o) => o.value === value)) select.value = value;
+  return select.value;
 }
