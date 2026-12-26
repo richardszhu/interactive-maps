@@ -1,7 +1,7 @@
 /* Travel Advisory Map – U.S. State Department Travel Advisory levels on a world map. */
 import {
   $, esc, norm, highlight, matchesQuery, createMap, inBounds, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute, chipGroup, isDark, onThemeChange,
+  ResultList, initSidebar, hashRoute, chipGroup, savedFilters, restoreSelect, isDark, onThemeChange,
 } from '../shared/map-kit.js';
 
 const css = getComputedStyle(document.documentElement);
@@ -181,7 +181,11 @@ function init(advisories, shapes, meta) {
   el.stats.textContent = `${advisories.length} Travel Advisories · ${high} at Level 3 or 4`;
   if (meta?.generated) $('#generated').textContent = ` · updated ${meta.generated.slice(0, 10)}`;
 
+  restoreFilters();
   applyFilters();
+  // don't open on an empty map when everything the saved filters show is elsewhere
+  const start = map.getBounds();
+  if (!state.filtered.some((a) => inBounds(start, a.lat, a.lon))) applyFilters({ fit: true });
 }
 
 // ------------------------------------------------------------------ filtering
@@ -474,6 +478,28 @@ $('#reset-filters').addEventListener('click', () => {
   el.risk.value = el.region.value = el.updated.value = '';
   applyFilters();
 });
+
+// ------------------------------------------------------------------ saved filters
+const store = savedFilters('advisories-filters'); // everything but the search text
+function saveFilters() {
+  const { levels, risk, region, updated, inView } = state.filters;
+  store.save({ off: [...ALL_LEVELS()].filter((l) => !levels.has(l)), risk, region, updated, inView, sort: state.sort });
+}
+/** Set the state and the controls to the saved filters, or to the defaults where there are none. */
+function restoreFilters() {
+  const f = state.filters;
+  const saved = store.read();
+  f.levels = resetLevels(Array.isArray(saved.off) ? saved.off : []);
+  for (const key of ['risk', 'region', 'updated']) {
+    el[key].value = '';
+    f[key] = restoreSelect(el[key], saved[key]);
+  }
+  el.inView.checked = f.inView = saved.inView === true;
+  el.sort.value = state.sort;
+  state.sort = restoreSelect(el.sort, saved.sort);
+}
+$('#list-view').addEventListener('change', saveFilters); // bubbles up after the control's own listener
+$('#reset-filters').addEventListener('click', saveFilters);
 
 // ------------------------------------------------------------------ utils
 function cap(s) {

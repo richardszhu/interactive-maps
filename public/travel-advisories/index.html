@@ -34,23 +34,23 @@
       <section id="list-view">
         <div class="filters">
           <div class="chips" role="group" aria-label="Advisory level">
-            <label class="chip" style="--c:var(--l1)" title="Exercise Normal Precautions"><input type="checkbox" name="level" value="1" checked><span class="dot"></span>Level 1 <em data-count="1"></em></label>
-            <label class="chip" style="--c:var(--l2)" title="Exercise Increased Caution"><input type="checkbox" name="level" value="2" checked><span class="dot"></span>Level 2 <em data-count="2"></em></label>
-            <label class="chip" style="--c:var(--l3)" title="Reconsider Travel"><input type="checkbox" name="level" value="3" checked><span class="dot"></span>Level 3 <em data-count="3"></em></label>
-            <label class="chip" style="--c:var(--l4)" title="Do Not Travel"><input type="checkbox" name="level" value="4" checked><span class="dot"></span>Level 4 <em data-count="4"></em></label>
+            <label class="chip" style="--c:var(--l1)" title="Exercise Normal Precautions"><input type="checkbox" autocomplete="off" name="level" value="1" checked><span class="dot"></span>Level 1 <em data-count="1"></em></label>
+            <label class="chip" style="--c:var(--l2)" title="Exercise Increased Caution"><input type="checkbox" autocomplete="off" name="level" value="2" checked><span class="dot"></span>Level 2 <em data-count="2"></em></label>
+            <label class="chip" style="--c:var(--l3)" title="Reconsider Travel"><input type="checkbox" autocomplete="off" name="level" value="3" checked><span class="dot"></span>Level 3 <em data-count="3"></em></label>
+            <label class="chip" style="--c:var(--l4)" title="Do Not Travel"><input type="checkbox" autocomplete="off" name="level" value="4" checked><span class="dot"></span>Level 4 <em data-count="4"></em></label>
           </div>
 
           <details id="more-filters">
             <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
             <div class="filter-grid">
               <label>Risk
-                <select id="risk"><option value="">Any risk</option></select>
+                <select id="risk" autocomplete="off"><option value="">Any risk</option></select>
               </label>
               <label>Region
-                <select id="region"><option value="">All regions</option></select>
+                <select id="region" autocomplete="off"><option value="">All regions</option></select>
               </label>
               <label>Updated
-                <select id="updated">
+                <select id="updated" autocomplete="off">
                   <option value="">Any time</option>
                   <option value="30">In the last 30 days</option>
                   <option value="90">In the last 90 days</option>
@@ -65,8 +65,8 @@
         <div class="list-toolbar">
           <span id="result-count" aria-live="polite"></span>
           <div class="list-tools">
-            <label class="check small" title="Only list countries visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
-            <select id="sort" aria-label="Sort">
+            <label class="check small" title="Only list countries visible in the current map view"><input type="checkbox" autocomplete="off" id="in-view"> In view</label>
+            <select id="sort" autocomplete="off" aria-label="Sort">
               <option value="level-desc">Highest level</option>
               <option value="name">A–Z</option>
               <option value="updated">Recently updated</option>

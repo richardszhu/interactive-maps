@@ -35,30 +35,30 @@
       <section id="list-view">
         <div class="filters">
           <div class="chips" role="group" aria-label="Category">
-            <label class="chip" style="--c:var(--cultural)"><input type="checkbox" name="cat" value="Cultural" checked><span class="dot"></span>Cultural <em data-count="Cultural"></em></label>
-            <label class="chip" style="--c:var(--natural)"><input type="checkbox" name="cat" value="Natural" checked><span class="dot"></span>Natural <em data-count="Natural"></em></label>
-            <label class="chip" style="--c:var(--mixed)"><input type="checkbox" name="cat" value="Mixed" checked><span class="dot"></span>Mixed <em data-count="Mixed"></em></label>
+            <label class="chip" style="--c:var(--cultural)"><input type="checkbox" autocomplete="off" name="cat" value="Cultural" checked><span class="dot"></span>Cultural <em data-count="Cultural"></em></label>
+            <label class="chip" style="--c:var(--natural)"><input type="checkbox" autocomplete="off" name="cat" value="Natural" checked><span class="dot"></span>Natural <em data-count="Natural"></em></label>
+            <label class="chip" style="--c:var(--mixed)"><input type="checkbox" autocomplete="off" name="cat" value="Mixed" checked><span class="dot"></span>Mixed <em data-count="Mixed"></em></label>
           </div>
 
           <details id="more-filters">
             <summary>More filters <span id="active-filter-count" class="badge" hidden></span></summary>
             <div class="filter-grid">
               <label>Region
-                <select id="region"><option value="">All regions</option></select>
+                <select id="region" autocomplete="off"><option value="">All regions</option></select>
               </label>
               <label>Country
-                <select id="country"><option value="">All countries</option></select>
+                <select id="country" autocomplete="off"><option value="">All countries</option></select>
               </label>
               <div class="year-range">
                 <span>Inscribed <output id="year-label"></output></span>
                 <div class="dual-range">
-                  <input type="range" id="year-min" aria-label="Earliest inscription year">
-                  <input type="range" id="year-max" aria-label="Latest inscription year">
+                  <input type="range" autocomplete="off" id="year-min" aria-label="Earliest inscription year">
+                  <input type="range" autocomplete="off" id="year-max" aria-label="Latest inscription year">
                 </div>
               </div>
-              <label class="check"><input type="checkbox" id="danger"> Only sites <b class="danger-text">in danger</b></label>
-              <label class="check"><input type="checkbox" id="has-boundary"> Only sites with a mapped boundary</label>
-              <label class="check"><input type="checkbox" id="transboundary"> Only transboundary sites</label>
+              <label class="check"><input type="checkbox" autocomplete="off" id="danger"> Only sites <b class="danger-text">in danger</b></label>
+              <label class="check"><input type="checkbox" autocomplete="off" id="has-boundary"> Only sites with a mapped boundary</label>
+              <label class="check"><input type="checkbox" autocomplete="off" id="transboundary"> Only transboundary sites</label>
               <button id="reset-filters" class="link-btn" type="button">Reset all filters</button>
             </div>
           </details>
@@ -67,8 +67,8 @@
         <div class="list-toolbar">
           <span id="result-count" aria-live="polite"></span>
           <div class="list-tools">
-            <label class="check small" title="Only list sites visible in the current map view"><input type="checkbox" id="in-view"> In view</label>
-            <select id="sort" aria-label="Sort">
+            <label class="check small" title="Only list sites visible in the current map view"><input type="checkbox" autocomplete="off" id="in-view"> In view</label>
+            <select id="sort" autocomplete="off" aria-label="Sort">
               <option value="name">A–Z</option>
               <option value="year-desc">Newest</option>
               <option value="year-asc">Oldest</option>

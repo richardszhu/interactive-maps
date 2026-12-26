@@ -1,7 +1,7 @@
 /* World Heritage Explorer – interactive map of every UNESCO World Heritage property. */
 import {
   $, esc, norm, highlight, createMap, inBounds, distanceKm, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute, chipGroup,
+  ResultList, initSidebar, hashRoute, chipGroup, savedFilters, restoreSelect,
 } from '../shared/map-kit.js';
 
 const COLORS = { Cultural: '#c2562b', Natural: '#2e8b57', Mixed: '#7b55b5' };
@@ -195,9 +195,7 @@ function initSites(sites, meta) {
     r.max = state.yearBounds[1];
     r.step = 1;
   }
-  el.yearMin.value = state.filters.yearMin = state.yearBounds[0];
-  el.yearMax.value = state.filters.yearMax = state.yearBounds[1];
-  updateYearLabel();
+  restoreFilters();
 
   for (const cat of Object.keys(COLORS)) {
     const n = sites.filter((s) => s.category === cat).length;
@@ -235,6 +233,9 @@ function initSites(sites, meta) {
   }
 
   applyFilters();
+  // don't open on an empty map when everything the saved filters show is elsewhere
+  const start = map.getBounds();
+  if (!state.filtered.some((s) => inBounds(start, s.lat, s.lon))) applyFilters({ fit: true });
 }
 
 /**
@@ -670,6 +671,41 @@ $('#random').addEventListener('click', () => {
   const pool = state.filtered.length ? state.filtered : state.sites;
   selectSite(pool[Math.floor(Math.random() * pool.length)].id);
 });
+
+// ------------------------------------------------------------------ saved filters
+// everything but the search text; the years only if they were narrowed, so new inscriptions still show
+const store = savedFilters('heritage-filters');
+function saveFilters() {
+  const { cats, region, country, yearMin, yearMax, danger, hasBoundary, transboundary, inView } = state.filters;
+  const [first, last] = state.yearBounds;
+  store.save({
+    off: Object.keys(COLORS).filter((c) => !cats.has(c)),
+    region, country, danger, hasBoundary, transboundary, inView,
+    yearMin: yearMin > first ? yearMin : null,
+    yearMax: yearMax < last ? yearMax : null,
+    sort: state.sort,
+  });
+}
+/** Set the state and the controls to the saved filters, or to the defaults where there are none. */
+function restoreFilters() {
+  const f = state.filters;
+  const saved = store.read();
+  const [first, last] = state.yearBounds;
+  const year = (y, fallback) => (Number.isInteger(y) && y >= first && y <= last ? y : fallback);
+  f.cats = resetCats(Array.isArray(saved.off) ? saved.off : []);
+  for (const key of ['region', 'country']) {
+    el[key].value = '';
+    f[key] = restoreSelect(el[key], saved[key]);
+  }
+  for (const key of ['danger', 'hasBoundary', 'transboundary', 'inView']) el[key].checked = f[key] = saved[key] === true;
+  el.yearMin.value = f.yearMin = year(saved.yearMin, first);
+  el.yearMax.value = f.yearMax = Math.max(f.yearMin, year(saved.yearMax, last));
+  updateYearLabel();
+  el.sort.value = state.sort;
+  state.sort = restoreSelect(el.sort, saved.sort);
+}
+$('#list-view').addEventListener('change', saveFilters); // bubbles up after the control's own listener
+$('#reset-filters').addEventListener('click', saveFilters);
 
 // ------------------------------------------------------------------ utils
 function fmtArea(ha) {
