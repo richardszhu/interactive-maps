@@ -8,7 +8,7 @@
  */
 import {
   $, esc, norm, highlight, createMap, inBounds, distanceKm, loadJSON, showLoadError,
-  ResultList, initSidebar, hashRoute, chipGroup,
+  ResultList, initSidebar, hashRoute, chipGroup, savedFilters, restoreSelect,
 } from './map-kit.js';
 
 const IMAGE_URL = (file, w = 800) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${w}`;
@@ -26,6 +26,9 @@ const WIKI_URL = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(
  * @param {(w) => Array} [cfg.facts]  three [label, value] pairs for the details panel (default: the item's own `facts`)
  * @param {number} [cfg.pinSize]  marker diameter in px (default 14; smaller for crowded maps)
  * @param {boolean} [cfg.legendSeries]  list the series in the legend too (default true)
+ * @param {boolean} [cfg.statusFilter]  status chips, a status legend and a marker style per status (default
+ *                                true); when false, each item just says its status in its details
+ * @param {string} cfg.storageKey  where the filters and sort order are remembered (localStorage)
  *
  * Series may carry a `group` ("Architects", "Ancient"…): the chips are then shown under group headings,
  * and clicking a heading turns its whole group on or off. Items may carry `sortYear` (negative for BC)
@@ -61,7 +64,9 @@ export function seriesMap(cfg) {
   };
 
   const colorOf = (w) => state.series.get(w.series).color;
+  const STATUS_UI = cfg.statusFilter !== false;
   const styleOf = (w) => STATUS[w.status].style;
+  const pinStyle = (w) => (STATUS_UI ? styleOf(w) : ''); // how the marker and list dots are drawn
 
   // ---------------------------------------------------------------- map
   const { map, basemaps } = createMap('map', { center: [30, 10], zoom: 2, basemap: 'Light', darkBasemap: 'Dark' });
@@ -69,7 +74,7 @@ export function seriesMap(cfg) {
   L.control.layers(basemaps, { [cfg.noun[1][0].toUpperCase() + cfg.noun[1].slice(1)]: markerLayer }, { position: 'topright', collapsed: true }).addTo(map);
 
   function pinIcon(w, selected = false) {
-    const cls = ['work-pin', styleOf(w), selected ? 'selected' : ''].filter(Boolean).join(' ');
+    const cls = ['work-pin', pinStyle(w), selected ? 'selected' : ''].filter(Boolean).join(' ');
     const box = PIN + 4; // with the 2px ring
     return L.divIcon({ html: `<div class="${cls}" style="--c:${colorOf(w)};--s:${PIN}px"></div>`, className: '', iconSize: [box, box], iconAnchor: [box / 2, box / 2] });
   }
@@ -120,7 +125,7 @@ export function seriesMap(cfg) {
       const boxes = series.filter((s) => s.group === g).map((s) => $(`input[name="series"][value="${s.id}"]`));
       const on = !boxes.some((b) => b.checked);
       boxes.forEach((b) => (b.checked = on));
-      boxes[0].dispatchEvent(new Event('change'));
+      boxes[0].dispatchEvent(new Event('change', { bubbles: true })); // bubbles so the filters are saved
     });
     const statuses = meta.statuses.filter((st) => meta.counts[st]);
     $('#status-chips').innerHTML = statuses
@@ -131,6 +136,11 @@ export function seriesMap(cfg) {
       .map((s) => `<div><span class="sw" style="--c:${s.color}"></span>${esc(s.label)}${s.artist ? ` <small>(${esc(s.artist)})</small>` : ''}</div>`)
       .join('');
     $('#legend-status').innerHTML = statuses.map((st) => `<div><span class="sw-status ${STATUS[st].style}"></span>${esc(STATUS[st].long.split(':')[0])}</div>`).join('');
+    if (!STATUS_UI) {
+      $('#status-chips').remove();
+      $('#legend-status').previousElementSibling?.classList.contains('legend-sep') && $('#legend-status').previousElementSibling.remove();
+      $('#legend-status').remove();
+    }
 
     const countryCounts = new Map();
     works.forEach((w) => countryCounts.set(w.country, (countryCounts.get(w.country) || 0) + 1));
@@ -140,14 +150,18 @@ export function seriesMap(cfg) {
     el.stats.textContent = cfg.stats(meta, series, works);
     if (meta.generated) $('#generated').textContent = ` · updated ${meta.generated.slice(0, 10)}`;
 
-    chipGroup('series', (set) => {
+    resetSeries = chipGroup('series', (set) => {
       state.filters.series = set;
       applyFilters();
     });
-    chipGroup('status', (set) => {
-      state.filters.status = set;
-      applyFilters();
-    });
+    const allStatuses = () => new Set(Object.keys(STATUS));
+    resetStatus = STATUS_UI
+      ? chipGroup('status', (set) => {
+        state.filters.status = set;
+        applyFilters();
+      })
+      : allStatuses; // no status chips: every status shows
+    restoreFilters();
     applyFilters();
   }
 
@@ -196,7 +210,7 @@ export function seriesMap(cfg) {
       const sub = w.place ? ` · ${highlight(w.title, q)}` : ` · ${esc(s.label)}`;
       return {
         color: s.color,
-        className: styleOf(w),
+        className: pinStyle(w),
         html: `<div class="r-name">${highlight(name, q)}</div><div class="r-meta">${highlight(w.city, q)}, ${highlight(w.country, q)}${sub}${w.year ? ` (${esc(w.year)})` : ''}${st}</div>`,
       };
     },
@@ -289,7 +303,7 @@ export function seriesMap(cfg) {
         </div>
         ${rest.length ? `<div class="d-others">
           <h3>The other ${rest.length} ${esc(many)}, nearest first</h3>
-          <ul>${rest.map(([o, km]) => `<li data-id="${o.id}" class="${styleOf(o)}" style="--c:${s.color}"><span class="dot"></span><b>${esc(o.place ? o.city : o.title)}</b><span>${esc(o.place || o.city)}</span><em>${fmtKm(km)}</em></li>`).join('')}</ul>
+          <ul>${rest.map(([o, km]) => `<li data-id="${o.id}" class="${pinStyle(o)}" style="--c:${s.color}"><span class="dot"></span><b>${esc(o.place ? o.city : o.title)}</b><span>${esc(o.place || o.city)}</span><em>${fmtKm(km)}</em></li>`).join('')}</ul>
         </div>` : ''}
       </div>`;
     sidebar.showDetail(true);
@@ -336,13 +350,40 @@ export function seriesMap(cfg) {
     renderList();
   });
   $('#reset-filters').addEventListener('click', () => {
-    document.querySelectorAll('input[name="series"], input[name="status"]').forEach((c) => (c.checked = true));
-    Object.assign(state.filters, { q: '', country: '', outdoor: false, series: new Set(state.series.keys()), status: new Set(Object.keys(STATUS)) });
+    Object.assign(state.filters, { q: '', country: '', outdoor: false, series: resetSeries(), status: resetStatus() });
     sidebar.clearSearch();
     el.country.value = '';
     el.outdoor.checked = false;
     applyFilters();
+    saveFilters();
   });
+
+  // ---------------------------------------------------------------- saved filters
+  // everything but the search text; the series and statuses that are off, so new ones still show
+  let resetSeries, resetStatus; // set in init(), once the chips exist
+  const store = savedFilters(cfg.storageKey);
+  function saveFilters() {
+    const { series, status, country, outdoor, inView } = state.filters;
+    store.save({
+      offSeries: [...state.series.keys()].filter((id) => !series.has(id)),
+      offStatus: Object.keys(STATUS).filter((st) => !status.has(st)),
+      country, outdoor, inView,
+      sort: state.sort,
+    });
+  }
+  /** Set the state and the controls to the saved filters, or to the defaults where there are none. */
+  function restoreFilters() {
+    const f = state.filters;
+    const saved = store.read();
+    const list = (v) => (Array.isArray(v) ? v : []);
+    f.series = resetSeries(list(saved.offSeries));
+    f.status = resetStatus(list(saved.offStatus));
+    f.country = restoreSelect(el.country, saved.country);
+    el.outdoor.checked = f.outdoor = saved.outdoor === true && el.outdoor.isConnected;
+    el.inView.checked = f.inView = saved.inView === true;
+    state.sort = restoreSelect(el.sort, saved.sort);
+  }
+  $('#list-view').addEventListener('change', saveFilters); // bubbles up after the control's own listener
   $('#random').addEventListener('click', () => {
     const pool = state.filtered.length ? state.filtered : state.works;
     selectWork(pool[Math.floor(Math.random() * pool.length)].id);
