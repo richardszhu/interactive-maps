@@ -9,6 +9,7 @@ Explorable maps built on open data, sharing one map toolkit.
 | [World Heritage Explorer](#world-heritage-explorer): every UNESCO World Heritage site | [/world-heritage/](https://richardszhu.github.io/interactive-maps/world-heritage/) |
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
 | [National Parks](#national-parks): every national park in the U.S., Canada and China, every NPS site and China's scenic areas | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
+| [Sculpture Series](#sculpture-series): every cast of Rodin's Thinker, Burghers and Gates, Sphere Within Sphere and Maman | [/sculpture-series/](https://richardszhu.github.io/interactive-maps/sculpture-series/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -223,6 +224,43 @@ parks' are approximate and from their pilot stage: Sanjiangyuan has since grown 
 Wuyi Mountain lacks its Jiangxi side. The details panel says so for each. The scenic areas are pins only. They
 are those named up to 2017; provinces have been reorganising theirs since 2026.
 
+## Sculpture Series
+
+Every known cast or version of famous **sculpture series**, on one world map: Rodin's *The Thinker*,
+*The Burghers of Calais* and *The Gates of Hell*, Arnaldo Pomodoro's *Sphere Within Sphere* (and his
+related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise Bourgeois's *Maman*.
+
+![Every cast of Sphere Within Sphere and Maman on a world map](public/shared/thumbs/sculpture-series.jpg)
+
+### Features
+
+- **Colour by series**, and the marker's fill says whether you can see it: on public view (solid), in
+  a museum collection but not on display (faded), on private or corporate grounds (dotted), or
+  listed somewhere but unverified (dashed ring). Toggle each with the chips.
+- **Details panel**: title, year, size, indoors or outdoors, a note on where exactly it stands, the
+  **sources** for the entry, what the series is, and the other casts of the series, nearest first.
+- Filters by country and "outdoors only"; sort by country, place, year or series. 🎲 random cast, deep
+  links (`sculpture-series/#work=vatican`).
+
+### Data
+
+The list is kept by hand in `scripts/sculpture-series/works.mjs`, with sources for every entry:
+there is no official open list for these series. `npm run build-data:sculptures` checks it (and that
+each photo exists on Wikimedia Commons) and writes `public/sculpture-series/data/works.json`.
+
+| Series | What counts | Sources |
+| --- | --- | --- |
+| *Sphere Within Sphere* (Pomodoro) | spheres in public places and collections | museum collection records, the Fondazione Arnaldo Pomodoro's pages and its [works-in-the-world map](https://www.fondazionearnaldopomodoro.it/la-fondazione/arnaldo-pomodoro/arnaldo-pomodoro-opere-nel-mondo/) (for coordinates), [Wikipedia](https://en.wikipedia.org/wiki/Sphere_Within_Sphere), news of installations and sales |
+| *The Thinker* (Rodin) | the authorised monumental bronzes: cast in Rodin's lifetime, or for the Musée Rodin afterwards (numbered up to 12) | T. Beentjes, [*Casting Rodin's Thinker*](https://pure.uva.nl/ws/files/32106115/8.pdf) (2019, census of the casts), H. de Roos's RODIN-WEB lists (via the Wayback Machine), the holding museums |
+| *The Burghers of Calais* (Rodin) | the 12 full-size bronzes | [Wikipedia](https://en.wikipedia.org/wiki/The_Burghers_of_Calais), the Musée Rodin, the holding museums |
+| *The Gates of Hell* (Rodin) | the bronze casts (an edition of 8) | [Wikipedia](https://en.wikipedia.org/wiki/The_Gates_of_Hell), the holding museums' records |
+| *Maman* (Bourgeois) | the steel original and the six bronzes | [Tate](https://www.tate.org.uk/press/press-releases/tate-acquires-louise-bourgeoiss-giant-spider-maman), [Wikipedia](https://en.wikipedia.org/wiki/Maman_(sculpture)), the holding museums |
+
+The foundation's catalogue raisonné would settle the sphere list, but it is behind a login and may not
+be reproduced, so the list is built from public sources and may miss spheres. Versions that are gone
+(the Santa Giulia sphere in Milan, sold in 2025; the Rozzano sphere, burned in 2001) or that no source
+can place are listed in `REMOVED` in `works.mjs` and left off the map.
+
 ---
 
 ## Deploy
@@ -254,12 +292,16 @@ public/
   shared/parks-map.{js,css} the national parks map: countries, categories, boundaries, details;
                            national-parks/app.js calls parksMap() with its settings
   national-parks/          index.html, app.js (settings), data/us/, data/ca/, data/cn/
+  shared/series-map.{js,css} maps of the items in a few series: colour by series, a status per item,
+                           sources, the rest of the series nearest first; each page calls seriesMap()
+  sculpture-series/        index.html, app.js (settings), data/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,
   national-parks/build-data.mjs (U.S.), canada-parks/build-data.mjs (Canada),
-  china-parks/build-data.mjs (China) data pipelines
-  lib/parks.mjs            what the parks pipelines share (Wikipedia, Wikidata, ArcGIS helpers)
+  china-parks/build-data.mjs (China),
+  sculpture-series/build-data.mjs (+ works.mjs, the hand-kept list)   data pipelines
+  lib/parks.mjs            what the pipelines share (Wikipedia, Wikidata, Commons, ArcGIS helpers)
   serve.mjs (static server), vendor.mjs
 tests/                     node:test suites
 ```

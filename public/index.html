@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Interactive Maps</title>
-  <meta name="description" content="Interactive maps: every UNESCO World Heritage site, U.S. State Department travel advisory levels, and every national park in the U.S. and Canada.">
+  <meta name="description" content="Interactive maps: every UNESCO World Heritage site, U.S. State Department travel advisory levels, and every national park in the U.S., Canada and China, and every cast of famous sculpture series.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗺️%3C/text%3E%3C/svg%3E">
   <script src="shared/theme.js"></script>
   <script>
@@ -44,6 +44,17 @@
     .card h2 { font-size: 17px; margin: 0 0 4px; }
     .card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
     .card .go { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
+    .section { font-size: 19px; margin: 44px 0 4px; }
+    .section-lead { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+    .links { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .link-card {
+      display: block; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+      color: inherit; text-decoration: none; transition: border-color .15s;
+    }
+    .link-card:hover, .link-card:focus-visible { border-color: var(--accent); }
+    .link-card h3 { font-size: 15px; margin: 0 0 4px; }
+    .link-card h3 span { color: var(--accent); font-weight: 600; }
+    .link-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
     footer { text-align: center; font-size: 12px; color: var(--muted); padding: 16px; }
     footer a { color: var(--ink); font-weight: 600; }
   </style>
@@ -77,6 +88,27 @@
           <p>Every national park in the U.S., Canada and China, plus U.S. monuments, historic sites and seashores and China's scenic areas, with boundaries and photos.</p>
           <span class="go">Open map →</span>
         </div>
+      </a>
+      <a class="card" href="sculpture-series/">
+        <img src="shared/thumbs/sculpture-series.jpg" alt="Sculpture Series: every cast of five sculpture series on a world map" loading="lazy">
+        <div>
+          <h2>Sculpture Series</h2>
+          <p>Every cast of Rodin’s Thinker, Burghers of Calais and Gates of Hell, Pomodoro’s Sphere Within Sphere and Bourgeois’s Maman, with where to see each one.</p>
+          <span class="go">Open map →</span>
+        </div>
+      </a>
+    </div>
+
+    <h2 class="section">Good maps elsewhere</h2>
+    <p class="section-lead">Maps we would have made, if someone hadn't already made a good one.</p>
+    <div class="links">
+      <a class="link-card" href="https://lokma.guzelbirisim.com/" target="_blank" rel="noopener">
+        <h3>🍽️ Michelin restaurants <span>↗</span></h3>
+        <p>Every Michelin Guide restaurant on one world map, filterable by stars, Bib Gourmand and cuisine; updated daily. By Lokma.</p>
+      </a>
+      <a class="link-card" href="https://darksky.org/what-we-do/international-dark-sky-places/all-places/" target="_blank" rel="noopener">
+        <h3>🌌 International Dark Sky Places <span>↗</span></h3>
+        <p>Every certified dark sky park, reserve, sanctuary and community, from the official list. By DarkSky International.</p>
       </a>
     </div>
   </main>

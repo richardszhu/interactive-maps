@@ -14,6 +14,7 @@ const MAPS = {
     title: /National Parks/,
     data: ['us/parks.json', 'us/boundaries.json', 'us/boundaries-other.json', 'ca/parks.json', 'ca/boundaries.json'],
   },
+  'sculpture-series': { title: /Sculpture Series/, data: ['works.json'] },
 };
 let server;
 
