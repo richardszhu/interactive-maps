@@ -10,6 +10,7 @@ Explorable maps built on open data, sharing one map toolkit.
 | [Travel Advisory Map](#travel-advisory-map): U.S. State Department advisory levels | [/travel-advisories/](https://richardszhu.github.io/interactive-maps/travel-advisories/) |
 | [National Parks](#national-parks): every national park in the U.S., Canada and China, every NPS site and China's scenic areas | [/national-parks/](https://richardszhu.github.io/interactive-maps/national-parks/) |
 | [Sculpture Series](#sculpture-series): every cast of Rodin's Thinker, Burghers and Gates, Sphere Within Sphere and Maman | [/sculpture-series/](https://richardszhu.github.io/interactive-maps/sculpture-series/) |
+| [Architecture Series](#architecture-series): famous architects' works, buildings over 350 m, Olympic and World Cup stadiums, Roman arenas, pyramids | [/architecture-series/](https://richardszhu.github.io/interactive-maps/architecture-series/) |
 
 Every page has a **dark mode**: it follows your system setting, and the 🌙 / ☀️ button switches it
 (the choice is remembered). The maps switch to a dark basemap with it.
@@ -230,7 +231,7 @@ Every known cast or version of famous **sculpture series**, on one world map: Ro
 *The Burghers of Calais* and *The Gates of Hell*, Arnaldo Pomodoro's *Sphere Within Sphere* (and his
 related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise Bourgeois's *Maman*.
 
-![Every cast of Sphere Within Sphere and Maman on a world map](public/shared/thumbs/sculpture-series.jpg)
+![Every cast of five sculpture series on a world map](public/shared/thumbs/sculpture-series.jpg)
 
 ### Features
 
@@ -260,6 +261,46 @@ The foundation's catalogue raisonné would settle the sphere list, but it is beh
 be reproduced, so the list is built from public sources and may miss spheres. Versions that are gone
 (the Santa Giulia sphere in Milan, sold in 2025; the Rozzano sphere, burned in 2001) or that no source
 can place are listed in `REMOVED` in `works.mjs` and left off the map.
+
+---
+
+## Architecture Series
+
+About 1,500 buildings in 19 **series**, on one world map, in three groups:
+
+- **Architects**: every located built work of Frank Lloyd Wright, Le Corbusier, I. M. Pei,
+  Hundertwasser, Louis Kahn, Antoni Gaudí, Frank Gehry and Zaha Hadid.
+- **Closed sets**: Moscow's Seven Sisters (and their five sister towers), Le Corbusier's five Unités
+  d'Habitation, every former world's tallest building, every building of 350 m or more, every Olympic
+  main stadium, every World Cup final stadium (men's and women's), Norway's 28 stave churches, and the
+  World's Fair landmarks still standing.
+- **Ancient**: Roman amphitheatres, Roman theatres and Egyptian pyramids.
+
+![The architecture series on a world map](public/shared/thumbs/architecture-series.jpg)
+
+### Features
+
+- **Colour by series**, and the marker says whether the building still stands: standing (solid),
+  ancient remains (faded), rebuilt on the same site (dashed ring) or demolished (✕).
+- Series chips are grouped. Click a group's heading to show or hide the whole group.
+- **Details panel**: three facts per series (height and floors, the Games, the pharaoh…), the lead of the
+  building's Wikipedia article, its sources, and the rest of the series nearest first.
+- Filters by country; sort by country, name, age (BC dates sort first) or series. 🎲 random building,
+  deep links (`architecture-series/#building=supertall-burj-khalifa`).
+
+### Data
+
+`npm run build-data:architecture` writes `public/architecture-series/data/works.json` from:
+
+| Source | Used for |
+| --- | --- |
+| `scripts/architecture-series/architects.json` | the architects' works: a snapshot built from the Wikipedia lists of each architect's works (Storrer's numbering for Wright, the German list for Hundertwasser), with coordinates from the articles or Wikidata. Works that can't be placed precisely are left out. |
+| `scripts/architecture-series/sets.json` | the closed sets, checked by hand against the Wikipedia articles named in each series' `rule` in `series.mjs`. |
+| [Wikipedia – List of tallest buildings](https://en.wikipedia.org/wiki/List_of_tallest_buildings) | buildings of 350 m or more, read fresh on each build, with coordinates from each article (or Wikidata). Two towers with no article can't be placed. |
+| Wikipedia lists of [Roman amphitheatres](https://en.wikipedia.org/wiki/List_of_Roman_amphitheatres), [Roman theatres](https://en.wikipedia.org/wiki/List_of_Roman_theatres) and [Egyptian pyramids](https://en.wikipedia.org/wiki/List_of_Egyptian_pyramids) | the ancient sites with coordinates, read fresh on each build |
+| Wikipedia page summaries, Wikimedia Commons | each building's description and photo |
+
+Each series' inclusion rule is shown on the map in its details panel.
 
 ---
 
@@ -295,12 +336,14 @@ public/
   shared/series-map.{js,css} maps of the items in a few series: colour by series, a status per item,
                            sources, the rest of the series nearest first; each page calls seriesMap()
   sculpture-series/        index.html, app.js (settings), data/
+  architecture-series/     index.html, app.js (settings), data/
   vendor/                  Leaflet, Leaflet.markercluster
 scripts/
   world-heritage/build-data.mjs, travel-advisories/build-data.mjs,
   national-parks/build-data.mjs (U.S.), canada-parks/build-data.mjs (Canada),
   china-parks/build-data.mjs (China),
-  sculpture-series/build-data.mjs (+ works.mjs, the hand-kept list)   data pipelines
+  sculpture-series/build-data.mjs (+ works.mjs, the hand-kept list)
+  architecture-series/build-data.mjs (+ series.mjs, architects.json, sets.json)   data pipelines
   lib/parks.mjs            what the pipelines share (Wikipedia, Wikidata, Commons, ArcGIS helpers)
   serve.mjs (static server), vendor.mjs
 tests/                     node:test suites
