@@ -235,9 +235,9 @@ related *Sfera*, *Sfera grande* and *Rotante* spheres) and Louise Bourgeois's *M
 
 ### Features
 
-- **Colour by series**, and the marker's fill says whether you can see it: on public view (solid), in
-  a museum collection but not on display (faded), on private or corporate grounds (dotted), or
-  listed somewhere but unverified (dashed ring). Toggle each with the chips.
+- **Colour by series**; toggle each with the chips. Each cast says whether you can see it: on public
+  view, in a museum collection but not on display, on private or corporate grounds, or listed
+  somewhere but unverified.
 - **Details panel**: title, year, size, indoors or outdoors, a note on where exactly it stands, the
   **sources** for the entry, what the series is, and the other casts of the series, nearest first.
 - Filters by country and "outdoors only"; sort by country, place, year or series. 🎲 random cast, deep

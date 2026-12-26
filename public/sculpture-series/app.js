@@ -4,6 +4,8 @@ import { seriesMap } from '../shared/series-map.js';
 seriesMap({
   name: 'Sculpture Series',
   hashKey: 'work',
+  storageKey: 'sculpture-filters',
+  statusFilter: false, // few casts aren't on view: each one just says so
   noun: ['sculpture', 'sculptures'],
   itemWord: 'cast',
   statuses: {

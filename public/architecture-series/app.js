@@ -4,6 +4,7 @@ import { seriesMap } from '../shared/series-map.js';
 seriesMap({
   name: 'Architecture Series',
   hashKey: 'building',
+  storageKey: 'architecture-filters',
   noun: ['building', 'buildings'],
   itemWord: 'building',
   pinSize: 9,
