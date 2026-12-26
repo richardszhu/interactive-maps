@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Builds the static data files used by the Canada national parks map:
-//   public/canada-parks/data/parks.json       – every national park, national park reserve, the
-//                                               national urban park and the national marine
-//                                               conservation areas
-//   public/canada-parks/data/boundaries.json  – their boundaries
+// Builds Canada's data for the national parks map (public/national-parks/, U.S. and Canada):
+//   public/national-parks/data/ca/parks.json       – every national park, national park reserve, the
+//                                                    national urban park and the national marine
+//                                                    conservation areas
+//   public/national-parks/data/ca/boundaries.json  – their boundaries
 //
 // Sources (public, no key needed):
 //   1. Wikipedia – "List of national parks of Canada": name, province, location, date established,
@@ -17,15 +17,17 @@
 
 import { join } from 'node:path';
 import { ROOT, qs, round, getJSON, pool, wikitext, wikidataFacts, plain, nameKey, areaKm2, mergePolygons, offsetFor, writeData } from '../lib/parks.mjs';
+import { COLORS } from '../lib/park-colors.mjs';
 
-const OUT = join(ROOT, 'public', 'canada-parks', 'data');
+const OUT = join(ROOT, 'public', 'national-parks', 'data', 'ca');
 const PAGE = 'List_of_national_parks_of_Canada';
 const WDPA = 'https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites/The_World_Database_of_Protected_Areas/MapServer/1';
 
+/** The map's colour groups. On the map their ids get a "ca-" prefix, apart from the U.S. ones. */
 const CATEGORIES = [
-  { id: 'park', label: 'National parks', color: '#c8102e', on: true },
-  { id: 'urban', label: 'Urban park', color: '#7b4fa8', on: true },
-  { id: 'marine', label: 'Marine conservation areas', color: '#1f78b4', on: true },
+  { id: 'park', label: 'National parks', color: COLORS.park, on: true, main: true },
+  { id: 'urban', label: 'Urban park', color: COLORS.other },
+  { id: 'marine', label: 'Marine conservation areas', color: COLORS.water },
 ];
 /** WDPA designations that each category's rows are matched against. */
 const DESIGNATIONS = {
@@ -201,13 +203,19 @@ async function main() {
   const { parks, visitorsLabel } = await loadParks();
   const features = await loadBoundaries(parks);
   parks.sort((a, b) => a.name.localeCompare(b.name));
-  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, parks.filter((p) => p.category === c.id).length]));
+  for (const p of parks) p.category = `ca-${p.category}`;
+  const categories = CATEGORIES.map((c) => ({ ...c, id: `ca-${c.id}` }));
+  const counts = Object.fromEntries(categories.map((c) => [c.id, parks.filter((p) => p.category === c.id).length]));
   const meta = {
     generated: new Date().toISOString(),
+    code: 'ca',
     country: 'Canada',
     visitorsLabel,
     regionLabel: 'Province / territory',
-    categories: CATEGORIES,
+    officialLabel: 'Parks Canada',
+    boundarySource: 'World Database on Protected Areas, from Environment and Climate Change Canada',
+    files: { boundaries: 'boundaries.json' },
+    categories,
     counts: { ...counts, total: parks.length, withBoundary: parks.filter((p) => p.boundary).length },
     sources: [
       'Wikipedia – List of national parks of Canada (CC BY-SA 4.0); Wikidata',

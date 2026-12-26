@@ -2,16 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { COLORS } from '../scripts/lib/park-colors.mjs';
 
-const read = (f) => JSON.parse(readFileSync(new URL(`../public/canada-parks/data/${f}`, import.meta.url)));
+const read = (f) => JSON.parse(readFileSync(new URL(`../public/national-parks/data/ca/${f}`, import.meta.url)));
 const { meta, parks } = read('parks.json');
 const boundaries = read('boundaries.json');
 const byId = new Map(parks.map((p) => [p.id, p]));
 
 test('contains every national park, reserve and marine conservation area', () => {
-  assert.ok(meta.counts.park >= 48, `only ${meta.counts.park} national parks and reserves`); // 48 with Pituamkek (2024)
-  assert.ok(meta.counts.marine >= 4);
-  assert.equal(meta.counts.urban, 1);
+  assert.ok(meta.counts['ca-park'] >= 48, `only ${meta.counts['ca-park']} national parks and reserves`); // 48 with Pituamkek (2024)
+  assert.ok(meta.counts['ca-marine'] >= 4);
+  assert.equal(meta.counts['ca-urban'], 1);
   assert.equal(parks.length, meta.counts.total);
   assert.equal(byId.size, parks.length, 'duplicate ids');
 });
@@ -39,6 +40,25 @@ test('well-known parks are correct', () => {
   assert.ok(byId.get('wood-buffalo').areaKm2 > 40000, 'Wood Buffalo is the largest');
   assert.ok(byId.get('waterton-lakes').whs && byId.get('waterton-lakes').biosphere);
   for (const id of ['pukaskwa', 'bruce-peninsula', 'sable-island', 'mealy-mountains', 'pituamkek']) assert.ok(byId.get(id)?.boundary, `${id} has no boundary`);
+});
+
+test('the countries fit together on the national parks map', () => {
+  const us = JSON.parse(readFileSync(new URL('../public/national-parks/data/us/parks.json', import.meta.url)));
+  const cn = JSON.parse(readFileSync(new URL('../public/national-parks/data/cn/parks.json', import.meta.url)));
+  const ids = [us, { parks }, cn].flatMap((c) => c.parks.map((p) => p.id));
+  assert.equal(new Set(ids).size, ids.length, 'park ids are shared between countries');
+  const cats = [us.meta, meta, cn.meta].flatMap((m) => m.categories.map((c) => c.id));
+  assert.equal(new Set(cats).size, cats.length, 'category ids are shared between countries');
+  for (const m of [us.meta, meta, cn.meta]) {
+    for (const c of m.categories) assert.ok(Object.values(COLORS).includes(c.color), `${c.id}: ${c.color} is not a shared colour`);
+    assert.equal(m.categories.find((c) => c.main).color, COLORS.park, 'national parks have one colour');
+    assert.ok(m.code && m.country && m.officialLabel && m.boundarySource && 'visitorsLabel' in m && m.files.boundaries, `${m.country} meta is incomplete`);
+    assert.equal(m.categories.filter((c) => c.main).length, 1, `${m.country} needs one main category`);
+    if (m.categories.some((c) => c.lazy)) assert.ok(m.files.other, `${m.country} has lazy categories but no second boundary file`);
+  }
+  // the map's start view and quick jumps are written for these countries
+  const app = readFileSync(new URL('../public/national-parks/app.js', import.meta.url), 'utf8');
+  assert.match(app, /countries: \['data\/us\/', 'data\/ca\/', 'data\/cn\/'\]/);
 });
 
 test('every park has one boundary, near it', () => {
